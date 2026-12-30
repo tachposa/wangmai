@@ -80,7 +80,7 @@
 .wm .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .wm .grid span{font-size:13px;color:var(--soft);padding:4px 0}
 .wm .grid button{height:44px;border-radius:14px;font-weight:500}
-.wm .grid button:disabled{color:#BDB6A9;cursor:default}.wm .grid .today{box-shadow:inset 0 0 0 1.5px var(--line)}.wm .grid .on{background:var(--mango);font-weight:700;box-shadow:none}
+.wm .grid button:disabled{color:#BDB6A9;cursor:default}.wm .grid .today{box-shadow:inset 0 0 0 1.5px var(--line)}.wm .grid .had{background:#FFF0C2;color:var(--soft)}.wm .grid .on{background:var(--mango);font-weight:700;box-shadow:none}
 .wm .fields{display:grid;gap:14px;margin-top:26px}.wm .f{display:block}.wm .f span{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px}
 
 .wm .plans li+li{border-top:1px solid var(--line)}

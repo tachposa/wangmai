@@ -93,20 +93,21 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     const first = draft.month + '-01', lead = (dow(first) + 6) % 7;
     const len = new Date(Date.UTC(+first.slice(0, 4), +first.slice(5, 7), 0)).getUTCDate();
     const cell = (i) => {
-      const d = `${draft.month}-${String(i + 1).padStart(2, '0')}`, on = draft.dates.has(d);
-      return `<button data-act="day" data-id="${d}" aria-pressed="${on}" aria-label="${fmtDay(d, L)}"${d < today ? ' disabled' : ''} class="${on ? 'on' : ''}${d === today ? ' today' : ''}"${i ? '' : ` style="grid-column:${lead + 1}"`}>${i + 1}</button>`;
+      const d = `${draft.month}-${String(i + 1).padStart(2, '0')}`, had = draft.old?.has(d), on = had || draft.dates.has(d);
+      return `<button data-act="day" data-id="${d}" aria-pressed="${on}" aria-label="${fmtDay(d, L)}"${d < today || had ? ' disabled' : ''} class="${had ? 'had' : on ? 'on' : ''}${d === today ? ' today' : ''}"${i ? '' : ` style="grid-column:${lead + 1}"`}>${i + 1}</button>`;
     };
     return `<div class="cal"><div class="mon"><b>${monthLong(first, L)}</b>${draft.month > today.slice(0, 7) ? iconBtn('prevM', 'back', t('prev')) : ''}${draft.month < dayAdd(today, 360).slice(0, 7) ? iconBtn('nextM', 'next', t('next')) : ''}</div>
       <div class="grid">${Array.from({ length: 7 }, (_, i) => `<span>${weekday(`2024-01-0${i + 1}`, L)}</span>`).join('')}${Array.from({ length: len }, (_, i) => cell(i)).join('')}</div></div>`;
   }
   const quick = () => `<div class="chips"><button data-act="wk" data-id="0">${t('thisWeekend')}</button><button data-act="wk" data-id="7">${t('nextWeekend')}</button>${draft.dates.size ? `<button class="plain" data-act="clear">${t('clear')}</button>` : ''}</div>`;
-  const createCta = () => { const n = draft.dates.size; return `<button class="cta" data-act="create"${n ? '' : ' aria-disabled="true"'}>${n > 1 ? t('askFriends', n) : n ? t('makeInvite') : t('pickDay')}</button>`; };
+  const createCta = () => { const n = draft.dates.size; if (draft.old) return `<button class="cta" data-act="addDays"${n ? '' : ' aria-disabled="true"'}>${n ? t('addNDays', n) : t('pickDay')}</button>`; return `<button class="cta" data-act="create"${n ? '' : ' aria-disabled="true"'}>${n > 1 ? t('askFriends', n) : n ? t('makeInvite') : t('pickDay')}</button>`; };
   function drawCreate() {
     page(`<div class="top"><h1>${t('whatDoing')}</h1>${iconBtn('home', 'close', t('close'))}</div>
       ${titleField()}${coverPick()}
       <h2>${t('whichDays')}</h2><p class="hint">${t('daysHint')}</p><div id="wm-days">${quick()}${calendar()}</div>
       <div class="fields">${details()}</div>`, createCta());
   }
+  const full = (n) => draft.dates.size + (draft.old?.size ?? 0) + n > 14;
   const redrawDays = () => {
     const at = root.ownerDocument.activeElement?.dataset;
     const [act, id] = [at?.act, at?.id];
@@ -118,6 +119,13 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     view = null;
     draft = { title: (params.get('t') || '').slice(0, 60), cover: 'hotpot', dates: new Set(), month: today.slice(0, 7), time: '', place: '', note: '' };
     drawCreate();
+  }
+  // Days already offered stay as they are; only new ones can be picked here.
+  function startAddDays() {
+    const old = view.options.map((o) => o.date);
+    draft = { dates: new Set(), old: new Set(old), month: (old.find((d) => d >= today) ?? today).slice(0, 7) };
+    page(`<div class="top"><h1>${t('addDays')}</h1>${iconBtn('event', 'close', t('close'))}</div>
+      <p class="hint">${t('addDaysHint')}</p><div id="wm-days">${quick()}${calendar()}</div>`, createCta());
   }
   function startEdit() {
     draft = { title: view.title, cover: view.cover, time: view.time, place: view.place, note: view.note, date: view.date };
@@ -159,6 +167,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
       body = `<h1>${esc(v.title)}</h1>${by(v)}${facts(v)}
         <div class="row"><h2>${t('tapFree')}</h2><button class="small" data-act="all">${t('allFree')}</button></div>
         <ul class="days">${v.options.map(pollRow).join('')}</ul>
+        ${v.isHost && v.options.length < 14 ? `<button class="link" data-act="moreDays">${t('addDays')}</button>` : ''}
         <p class="legend"><span class="yes">${ICON.yes}${t('free')}</span><span class="maybe">${ICON.maybe}${t('maybe')}</span><span class="no">${ICON.no}${t('cant')}</span></p>
         <p class="hint">${t('answered', v.voters)}</p>${where(v)}`;
       foot = v.isHost ? `<button class="cta" data-act="lock">${t('lockDay')}</button>` : Object.keys(v.myVotes).length ? `<button class="cta" data-act="close">${t('done')}</button>` : '';
@@ -231,6 +240,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     if (e.code === 'place_set' && view) { await openEvent(view.id); return toast(t('placeSet')); }
     if (e.code === 'many_places') return toast(t('manyPlaces'));
     if (['poll_closed', 'cancelled', 'not_set'].includes(e.code) && view) { await openEvent(view.id); toast(t('closed')); return; }
+    if (e.code === 'many_dates') { await openEvent(view.id); return toast(t('tooMany')); }
     if (e.code === 'past_date') return toast(t('pastDay'));
     if (e.code === 'not_found') { page(`<div class="empty"><h2>${t('notFound')}</h2></div>`, `<button class="cta" data-act="home">${t('myPlans')}</button>`); return; }
     console.error(e);
@@ -244,11 +254,11 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     open: (b) => openEvent(b.dataset.id),
     event: () => { root.innerHTML = ''; drawEvent(); },
     cover: (b) => { draft.cover = b.dataset.id; root.querySelectorAll('.covers button').forEach((x) => x.setAttribute('aria-checked', x === b)); },
-    day: (b) => { const d = b.dataset.id; if (draft.dates.has(d)) draft.dates.delete(d); else if (draft.dates.size >= 14) return toast(t('tooMany')); else draft.dates.add(d); redrawDays(); },
+    day: (b) => { const d = b.dataset.id; if (draft.dates.has(d)) draft.dates.delete(d); else if (full(1)) return toast(t('tooMany')); else draft.dates.add(d); redrawDays(); },
     wk: (b) => {
       const w = dow(today), sat = dayAdd(today, w === 0 ? -1 : 6 - w), s = dayAdd(sat, +b.dataset.id);
-      const add = [s, dayAdd(s, 1)].filter((d) => d >= today && !draft.dates.has(d));
-      if (draft.dates.size + add.length > 14) return toast(t('tooMany'));
+      const add = [s, dayAdd(s, 1)].filter((d) => d >= today && !draft.dates.has(d) && !draft.old?.has(d));
+      if (full(add.length)) return toast(t('tooMany'));
       add.forEach((d) => draft.dates.add(d));
       draft.month = (s < today ? today : s).slice(0, 7);
       redrawDays();
@@ -262,6 +272,15 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
       take(await api('POST', '/events', { ...draft, dates: [...draft.dates], g: groupToken, lang: L }));
       view.fresh = true;
       noteOpen = false;
+      root.innerHTML = '';
+      drawEvent();
+      await postCard();
+    },
+    moreDays: startAddDays,
+    async addDays() {
+      if (!draft.dates.size) return toast(t('pickDay'));
+      await queue;
+      take(await api('POST', `/events/${view.id}/dates`, { dates: [...draft.dates] }));
       root.innerHTML = '';
       drawEvent();
       await postCard();

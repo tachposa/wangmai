@@ -25,6 +25,7 @@ await p.click('[data-act=cal]'); await wait(); await s('7-cal'); await p.click('
 await p.fill('#msg', 'plan'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); await p.locator('.fx').last().getByRole('button').click(); await wait();
 await p.fill('#wm-title', 'Beach day'); await p.click('[data-act=cover][data-id=beach]'); await p.click('[data-act=wk][data-id="7"]'); await wait(); await s('8-create');
 await p.selectOption('#wm-time', '10:00'); await p.fill('#wm-place', 'Bang Saen'); await p.click('[data-act=create]'); await p.waitForTimeout(500); await s('9-created');
+await p.locator('[data-act=moreDays]').scrollIntoViewIfNeeded(); await s('9b-more-days'); await p.click('[data-act=moreDays]'); await wait(); await p.click('[data-act=nextM]'); await p.click('#wm-days [data-act=day]:not([disabled]) >> nth=-1'); await p.click('[data-act=prevM]'); await wait(); await s('9c-add-days'); await p.click('[data-act=addDays]'); await wait(); if (await p.locator('.day').count() !== 3) errors.push('day not added'); await s('9d-added');
 await p.click('[data-act=more]'); await p.click('[data-act=edit]'); await wait(); await p.fill('#wm-title', 'Beach weekend'); await p.click('[data-act=saveEdit]'); await wait();
 await p.click('[data-act=home]'); await wait(); await s('10-home');
 await p.click('.appveil [data-act=close]'); await p.click('#tips button >> nth=1'); await p.waitForTimeout(700); await s('11-events');

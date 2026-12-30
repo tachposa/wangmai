@@ -26,6 +26,7 @@ export function d1Store(db) {
         ...dates.map((d) => db.prepare('INSERT INTO event_dates (event_id, date) VALUES (?, ?)').bind(e.id, d)),
       ]);
     },
+    addDates: (id, dates) => db.batch(dates.map((d) => db.prepare('INSERT OR IGNORE INTO event_dates (event_id, date) VALUES (?, ?)').bind(id, d))),
     async updateEvent(id, patch) {
       const keys = Object.keys(patch).filter((k) => EVENT_COLS.includes(k));
       if (keys.length) await run(`UPDATE events SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => patch[k]), id);

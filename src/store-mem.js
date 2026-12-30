@@ -14,6 +14,7 @@ export function memStore() {
     async leaveGroup(lineId) { const g = groups.get(lineId); if (g) g.active = 0; },
     async saveUser(u) { users.set(u.id, { ...u }); },
     async createEvent(e, dates) { events.set(e.id, { event: { reminded: 0, ...e }, dates: [...dates].sort(), votes: new Map(), rsvps: new Map(), places: [] }); },
+    async addDates(id, dates) { const r = events.get(id); r.dates = [...new Set([...r.dates, ...dates])].sort(); },
     async updateEvent(id, patch) { Object.assign(events.get(id).event, patch); },
     async loadEvent(id) {
       const r = events.get(id);

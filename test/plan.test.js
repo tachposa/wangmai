@@ -34,6 +34,23 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
   };
   const plan = { title: ' Hotpot <3 ', cover: 'hotpot', dates: ['2027-01-09', '2027-01-08', '2027-01-08'], time: '19:00', place: 'Ari', g: 'tok' };
 
+  test(`${name}: the host can add days to a sent plan`, async () => {
+    const { store, api } = await setup();
+    const { event: { id } } = await api('POST', '/events', plan, A);
+    await api('PUT', `/events/${id}/votes`, { votes: { '2027-01-08': 'yes' } }, B);
+    const add = (dates, u = A) => api('POST', `/events/${id}/dates`, { dates }, u);
+    const { event } = await add(['2027-01-20', '2027-01-09', '2027-01-07', '2027-01-20']);
+    assert.deepEqual(event.options.map((o) => o.date), ['2027-01-07', '2027-01-08', '2027-01-09', '2027-01-20']);
+    assert.deepEqual(event.options.map((o) => o.yes.map((p) => p.id).join('')), ['A', 'AB', 'A', 'A']);
+    assert.equal((await store.loadEvent(id)).event.last_date, '2027-01-20');
+    await assert.rejects(add(['2027-01-21'], B), code('host_only'));
+    await assert.rejects(add(['2027-01-08']), code('need_dates'));
+    await assert.rejects(add(['2027-01-03']), code('bad_date'));
+    await assert.rejects(add(Array.from({ length: 11 }, (_, i) => `2027-02-${i + 10}`)), code('many_dates'));
+    await api('POST', `/events/${id}/pick`, { date: '2027-01-20' }, A);
+    await assert.rejects(add(['2027-01-22']), code('poll_closed'));
+  });
+
   test(`${name}: poll to invite to reminder`, async () => {
     const { store, api } = await setup();
     let r = await api('POST', '/events', plan, A);

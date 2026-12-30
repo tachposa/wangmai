@@ -127,6 +127,19 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
         return result(id, user);
       }
 
+      if (method === 'POST' && action === 'dates') {
+        const r = await asHost(id, user);
+        if (r.event.status !== 'polling') fail(409, 'poll_closed');
+        const add = [...new Set(Array.isArray(body.dates) ? body.dates : [])].filter((d) => !r.dates.includes(d));
+        if (!add.length) fail(400, 'need_dates');
+        if (!add.every((d) => isDate(d) && d >= t0 && d <= addDays(t0, 400))) fail(400, 'bad_date');
+        if (r.dates.length + add.length > MAX_DATES) fail(400, 'many_dates');
+        await store.addDates(id, add);
+        await store.updateEvent(id, { last_date: [...r.dates, ...add].sort().at(-1) });
+        await store.setVotes(id, user.id, Object.fromEntries(add.map((d) => [d, 'yes'])));
+        return result(id, user);
+      }
+
       if (method === 'POST' && action === 'pick') {
         const r = await asHost(id, user);
         if (r.event.status !== 'polling') fail(409, 'poll_closed');
