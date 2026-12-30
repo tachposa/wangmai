@@ -155,8 +155,8 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     const mine = view.myVotes[o.date];
     const b = (v, label) => `<button class="${v}" data-act="vote" data-id="${o.date}" data-v="${v}" aria-pressed="${mine === v}" aria-label="${fmtDate(o.date, L)}: ${label}">${ICON[v]}</button>`;
     const some = [...o.yes, ...o.maybe];
-    return `<li class="day${o.best ? ' best' : ''}"><div class="d"><small>${weekday(o.date, L)}</small><b>${dayNum(o.date)}</b><small>${month(o.date, L)}</small></div>
-      <div class="grow">${o.best ? `<em>${t('best')}</em>` : ''}<div class="tally"><strong>${t('nFree', o.yes.length)}</strong>${o.maybe.length ? ` <span>${o.maybe.length} ${t('maybe').toLowerCase()}</span>` : ''}</div>${some.length ? faces(some, 4) : ''}</div>
+    return `<li class="day${o.best ? ' best' : ''}"><button class="who" data-act="who" data-id="${o.date}" aria-label="${esc(`${fmtDay(o.date, L)}: ${t('nFree', o.yes.length)}. ${t('seeWho')}`)}"><div class="d"><small>${weekday(o.date, L)}</small><b>${dayNum(o.date)}</b><small>${month(o.date, L)}</small></div>
+      <div class="grow">${o.best ? `<em>${t('best')}</em>` : ''}<div class="tally"><strong>${t('nFree', o.yes.length)}</strong>${o.maybe.length ? ` <span>${o.maybe.length} ${t('maybe').toLowerCase()}</span>` : ''}</div>${some.length ? faces(some, 4) : ''}</div></button>
       <div class="tri">${b('yes', t('free'))}${b('maybe', t('maybe'))}${b('no', t('cant'))}</div></li>`;
   }
   function drawEvent() {
@@ -169,7 +169,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
         <ul class="days">${v.options.map(pollRow).join('')}</ul>
         ${v.isHost && v.options.length < 14 ? `<button class="link" data-act="moreDays">${t('addDays')}</button>` : ''}
         <p class="legend"><span class="yes">${ICON.yes}${t('free')}</span><span class="maybe">${ICON.maybe}${t('maybe')}</span><span class="no">${ICON.no}${t('cant')}</span></p>
-        <p class="hint">${t('answered', v.voters)}</p>${where(v)}`;
+        <p class="hint">${t('answered', v.voters)}. ${t('seeWho')}</p>${where(v)}`;
       foot = v.isHost ? `<button class="cta" data-act="lock">${t('lockDay')}</button>` : Object.keys(v.myVotes).length ? `<button class="cta" data-act="close">${t('done')}</button>` : '';
     } else {
       const me = v.guests.find((g) => g.isMe), off = v.status === 'cancelled';
@@ -323,6 +323,14 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     edit: () => { closeSheet(); startEdit(); },
     askCancel: () => sheet(`<h2>${t('cancelAsk')}</h2><p class="hint">${t('cancelBody')}</p><button class="cta bad" data-act="cancel">${t('cancelPlan')}</button><button class="link" data-act="shut">${t('keep')}</button>`),
     async cancel() { take(await api('POST', `/events/${view.id}/cancel`)); root.innerHTML = ''; drawEvent(); await postCard(); },
+    async who(b) {
+      await queue; // a vote still saving would redraw the page and close this
+      const o = view.options.find((x) => x.date === b.dataset.id);
+      const all = new Map(view.options.flatMap((x) => [...x.yes, ...x.maybe, ...x.no]).map((p) => [p.id, p]));
+      for (const p of [...o.yes, ...o.maybe, ...o.no]) all.delete(p.id);
+      const list = (people, label) => (people.length ? `<h3>${label} <i>${people.length}</i></h3><ul class="people">${people.map((p) => `<li>${face(p)}<span class="grow"><b>${esc(p.name)}${p.id === meId ? ` <small>${t('you')}</small>` : ''}</b></span></li>`).join('')}</ul>` : '');
+      sheet(`<h2>${fmtDay(o.date, L)}</h2><div class="guests">${list(o.yes, t('free'))}${list(o.maybe, t('maybe'))}${list(o.no, t('cant'))}${list([...all.values()], t('waiting'))}</div><button class="link" data-act="shut">${t('close')}</button>`);
+    },
     shut: closeSheet,
     cal() {
       const v = view, d = v.date.replaceAll('-', '');

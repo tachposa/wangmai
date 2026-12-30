@@ -43,7 +43,7 @@
 .wm .small{min-height:44px;padding:0 14px;border-radius:14px;background:var(--pale);font-weight:600;font-size:15px;flex:none;margin-bottom:-6px}
 .wm .days{margin-top:14px;display:grid;gap:10px}
 .wm .day{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:20px;background:var(--pale)}
-.wm .day.best{background:var(--mango)}
+.wm .day.best{background:var(--mango)}.wm .who{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left}
 .wm .day.best .faces .face{border-color:var(--mango)}.wm .day .faces{margin-top:4px}.wm .day:not(.best) .faces .face{border-color:var(--pale)}
 .wm .d{width:40px;text-align:center;line-height:1.15;flex:none}.wm .d b{display:block;font-size:25px}.wm .d small{font-size:13px;display:block}
 .wm .day em{display:block;font-style:normal;font-weight:700;font-size:13px;line-height:1.3}

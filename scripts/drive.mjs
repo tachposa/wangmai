@@ -10,6 +10,7 @@ await s('1-chat');
 await p.click('.fx [data-uri] >> nth=-1'); await p.waitForSelector('.days'); await wait();
 await p.click('[data-act=vote][data-v=yes] >> nth=1'); await p.click('[data-act=vote][data-v=maybe] >> nth=2'); await p.click('[data-act=vote][data-v=no] >> nth=0'); await wait();
 await s('2-vote');
+await p.click('[data-act=vote][data-v=yes] >> nth=1'); await p.click('[data-act=who] >> nth=2'); await wait(); if (await p.locator('.sheet .people li').count() < 2) errors.push('no names'); await s('2a-who'); await p.click('[data-act=shut]'); await p.click('[data-act=vote][data-v=yes] >> nth=1'); await wait();
 await p.fill('#wm-spot', 'Thong "Lo" <b>x</b>'); await p.click('[data-act=vote][data-v=yes] >> nth=3'); await wait();
 if (await p.inputValue('#wm-spot') === '') errors.push('typed place was lost');
 await p.press('#wm-spot', 'Enter'); await wait(); await p.click('[data-act=spot] >> nth=1'); await wait();
