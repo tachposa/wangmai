@@ -94,6 +94,9 @@ export default {
     const url = new URL(request.url);
     const store = d1Store(env.DB);
     try {
+      // Without the channel secret, sessions and webhook calls could be forged, so refuse them.
+      const guarded = url.pathname === '/webhook' || (url.pathname.startsWith('/api/') && url.pathname !== '/api/config');
+      if (guarded && !env.LINE_CHANNEL_SECRET) return json({ error: 'not_configured' }, 503);
       if (url.pathname === '/webhook' && request.method === 'POST') return await webhook(request, env, ctx, store);
       if (url.pathname.startsWith('/api/')) return await api(request, env, url, store);
       const ics = url.pathname.match(/^\/calendar\/([a-z0-9]{16})\.ics$/);
