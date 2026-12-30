@@ -1,3 +1,4 @@
+// LINE shows only a wide strip of the cover, so everything that matters sits in the middle half (y 300 to 970).
 // Draws the LINE cover photo: friends hanging out around the name, in the same colours as the profile picture.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.NODE_TOOLS ?? import.meta.url)('playwright');
@@ -35,45 +36,47 @@ const dog = F('M-44-40h70q18 0 18 18v8h-88q-14 0-14-12t14-14z', C.cream) + P('M-
 const note = (x, y, c) => at(x, y, 1, O(0, 0, 9, c) + P('M8 0v-34l16 6', c, 6));
 
 const W = 'Mitr';
-const word = (dx, dy, c) => `<text x="${540 + dx}" y="${452 + dy}" text-anchor="middle" font-family="${W}" font-weight="600" font-size="186" fill="${c}">Wangmai?</text>`;
-const lights = P('M-20 40Q250 150 540 70T1100 50', '#0C443D', 5) + [[60, 71], [170, 97], [285, 106], [400, 98], [510, 77], [625, 50], [740, 34], [860, 30], [985, 36]].map(([x, y], i) => O(x, y + 16, 13, [C.mango, C.coral, C.cream, C.sky][i % 4])).join('');
+const word = (dx, dy, c) => `<text x="${1000 + dx}" y="${716 + dy}" text-anchor="middle" font-family="${W}" font-weight="600" font-size="290" fill="${c}">Wangmai?</text>`;
+const bulbs = Array.from({ length: 19 }, (_, i) => 40 + i * 107);
+const wire = (x) => 170 + 60 * Math.sin(x / 260);
+const lights = P('M' + Array.from({ length: 81 }, (_, i) => `${i * 25} ${wire(i * 25).toFixed(1)}`).join('L'), '#0C443D', 6) + bulbs.map((x, i) => O(x, wire(x) + 20, 16, [C.mango, C.coral, C.cream, C.sky][i % 4])).join('');
 
 const friends = (T) => {
-  const sit = (x, y, o, s = .74) => at(x, y - 12 * s, s, person(o));
+  const sit = (x, y, o, s = 1.12) => at(x, y - 12 * s, s, person(o));
   return {
     back: '',
     onLetters:
       sit(T.W, T.cap, { skin: SK[1], hair: 'bob', hc: '#5A2E1C', top: C.leaf, bottom: C.cream, shoe: C.red, armA: [[-44, -50], [-34, -8]], armB: [[58, -70], [96, -104]], legA: [[34, 8], [31, 46]], legB: [[56, 8], [60, 44]], hold: at(99, -122, 1, cocktail, 10), tilt: 6 })
-      + `<g transform="translate(${T.n} ${T.x - 12}) scale(-.74 .74)">${person({ skin: SK[2], hair: 'short', top: C.blue, bottom: C.ink, shoe: C.mango, armA: [[-44, -50], [-34, -8]], armB: [[58, -78], [104, -118]], legA: [[34, 8], [31, 46]], legB: [[56, 8], [60, 44]], hold: at(106, -134, 1, wine, 8), tilt: 6 })}</g>`
+      + `<g transform="translate(${T.n} ${T.x - 14}) scale(-1.12 1.12)">${person({ skin: SK[2], hair: 'short', top: C.blue, bottom: C.ink, shoe: C.mango, armA: [[-44, -50], [-34, -8]], armB: [[58, -78], [104, -118]], legA: [[34, 8], [31, 46]], legB: [[56, 8], [60, 44]], hold: at(106, -134, 1, wine, 8), tilt: 6 })}</g>`
       + sit(T.m, T.x, { skin: SK[0], hair: 'curly', hc: '#8A4B2F', top: C.cream, bottom: C.wine, shoe: C.sky, armA: [[-46, -48], [-8, -34]], armB: [[52, -52], [66, -76]], legA: [[34, 8], [31, 46]], legB: [[56, 8], [60, 44]], tilt: -8, open: true, hold: at(4, -34, 1, P('M10 0H74', '#8A4B2F', 9) + P('M76-5v10', C.ink, 13) + O(-14, 0, 24, C.orange) + O(12, 0, 18, C.orange) + O(4, 0, 8, '#6B3A2B'), -32) })
       + sit(T.a, T.x, { skin: SK[3], hair: 'long', top: C.pink, bottom: C.blue, armA: [[-30, -40], [10, -44]], armB: [[40, -40], [30, -58]], legA: [[34, 8], [31, 46]], legB: [[56, 8], [60, 44]], look: 1, tilt: 10, hold: F('M14-74h38v30h-38z', '#fff') + P('M33-72v26', '#D2CBBE', 3) }),
     front:
       // badminton
-      at(128, 716, .9, person({ skin: SK[0], hair: 'tail', hc: C.ink, top: C.coral, bottom: C.cream, shoe: C.mango, armA: [[-52, -60], [-70, -22]], armB: [[62, -104], [78, -152]], legA: [[-34, 44], [-74, 74], -14], legB: [[36, 40], [32, 104]], hold: at(80, -156, 1, racket, 22), look: 1, tilt: -8, open: true }))
-      + at(292, 566, 1, F('M-9-4 -17-30h34L9-4z', '#fff') + O(0, 0, 9, C.mango) + P('M-40-34l-14-8M-38-14l-18 0', '#8FD1B8', 5), 24)
+      `<g transform="translate(196 806) scale(-1.2 1.2)">${person({ skin: SK[0], hair: 'tail', hc: C.ink, top: C.coral, bottom: C.cream, shoe: C.mango, armA: [[-52, -60], [-70, -22]], armB: [[62, -104], [78, -152]], legA: [[-34, 44], [-74, 74], -14], legB: [[36, 40], [32, 104]], hold: at(80, -156, 1, racket, 22), look: 1, tilt: -8, open: true })}</g>`
+      + at(150, 428, 1.3, F('M-9-4 -17-30h34L9-4z', '#fff') + O(0, 0, 9, C.mango) + P('M-40-34l-14-8M-38-14l-18 0', '#8FD1B8', 5), 24)
       // hotpot trio
-      + at(392, 768, .92, person({ skin: SK[4], hair: 'curly', hc: '#17110E', top: C.mango, bottom: C.wine, shoe: C.cream, armA: [[-10, -34], [40, -34]], armB: [[54, -58], [88, -50]], legA: [[56, 14], [8, 36]], legB: [[64, 24], [22, 42]], hold: P('M84-50 122-22M90-54 128-28', '#FFE3A8', 5), tilt: 6 }))
-      + `<g transform="translate(700 768) scale(-.92 .92)">${person({ skin: SK[1], hair: 'bun', hc: '#8A4B2F', top: C.sky, bottom: C.ink, shoe: C.coral, armA: [[-10, -34], [40, -34]], armB: [[56, -62], [90, -66]], hold: P('M86-66 124-34M92-70 130-40', '#FFE3A8', 5), legA: [[56, 14], [8, 36]], legB: [[64, 24], [22, 42]], tilt: 6, open: true })}</g>`
-      + at(546, 776, 1, `<ellipse cx="0" cy="18" rx="112" ry="26" fill="#8A4B2F"/><path d="M-88 26v30M88 26v30" stroke="#6B3A2B" stroke-width="14" stroke-linecap="round"/>` + F('M-58-32h116q0 46-36 46h-44q-36 0-36-46z', C.ink) + `<ellipse cx="0" cy="-32" rx="58" ry="14" fill="${C.coral}"/>` + O(-20, -33, 8, C.cream) + O(-20, -33, 3.500, C.orange) + F('M4-36q14-12 28 0-14 10-28 0z', '#2F9E5B') + P('M-14-62q-10-12 0-24t0-24M14-62q-10-12 0-24t0-24', '#CFEBDD', 6) + [-84, 84].map((x) => F(`M${x - 17} 2h34q-2 17-12 17h-10q-10 0-12-17z`, '#fff')).join(''))
+      + at(520, 890, .98, person({ skin: SK[4], hair: 'curly', hc: '#17110E', top: C.mango, bottom: C.wine, shoe: C.cream, armA: [[-10, -34], [40, -34]], armB: [[54, -58], [88, -50]], legA: [[56, 14], [8, 36]], legB: [[64, 24], [22, 42]], hold: P('M84-50 122-22M90-54 128-28', '#FFE3A8', 5), tilt: 6 }))
+      + `<g transform="translate(840 890) scale(-.98 .98)">${person({ skin: SK[1], hair: 'bun', hc: '#8A4B2F', top: C.sky, bottom: C.ink, shoe: C.coral, armA: [[-10, -34], [40, -34]], armB: [[56, -62], [90, -66]], hold: P('M86-66 124-34M92-70 130-40', '#FFE3A8', 5), legA: [[56, 14], [8, 36]], legB: [[64, 24], [22, 42]], tilt: 6, open: true })}</g>`
+      + at(680, 898, 1.06, `<ellipse cx="0" cy="18" rx="112" ry="26" fill="#8A4B2F"/><path d="M-88 26v30M88 26v30" stroke="#6B3A2B" stroke-width="14" stroke-linecap="round"/>` + F('M-58-32h116q0 46-36 46h-44q-36 0-36-46z', C.ink) + `<ellipse cx="0" cy="-32" rx="58" ry="14" fill="${C.coral}"/>` + O(-20, -33, 8, C.cream) + O(-20, -33, 3.500, C.orange) + F('M4-36q14-12 28 0-14 10-28 0z', '#2F9E5B') + P('M-14-62q-10-12 0-24t0-24M14-62q-10-12 0-24t0-24', '#CFEBDD', 6) + [-84, 84].map((x) => F(`M${x - 17} 2h34q-2 17-12 17h-10q-10 0-12-17z`, '#fff')).join(''))
       // karaoke
-      + at(858, 700, .92, person({ skin: SK[2], hair: 'cap', hc: C.red, top: C.cream, bottom: C.blue, shoe: C.mango, armA: [[-54, -100], [-78, -146]], armB: [[50, -70], [26, -104]], legA: [[-20, 50], [-34, 106], -14], legB: [[26, 48], [30, 106]], look: 1, tilt: -10, open: true }) + at(27, -112, 1, mic, -40))
-      + note(772, 566, C.mango) + note(960, 560, C.coral)
+      + at(1862, 800, 1.2, person({ skin: SK[2], hair: 'cap', hc: C.red, top: C.cream, bottom: C.blue, shoe: C.mango, armA: [[-54, -100], [-78, -146]], armB: [[50, -70], [26, -104]], legA: [[-20, 50], [-34, 106], -14], legB: [[26, 48], [30, 106]], look: 1, tilt: -10, open: true }) + at(27, -112, 1, mic, -40))
+      + note(1730, 560, C.mango) + note(1955, 500, C.coral)
       // dog walk
-      + at(986, 812, .95, dog),
+      + at(1500, 910, 1.2, dog) + at(1640, 846, 1, O(0, 0, 19, C.coral) + P('M-15-9q14 8 13 27', '#fff', 5)),
   };
 };
-const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1080, height: 878 } });
+const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 2000, height: 1270 } });
 const css = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@600&display=block"><style>body{margin:0;font-family:Mitr}svg{display:block}</style>`;
-await p.setContent(`${css}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 878">${word(0, 0, '#000')}</svg>`, { waitUntil: 'networkidle' });
+await p.setContent(`${css}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1270">${word(0, 0, '#000')}</svg>`, { waitUntil: 'networkidle' });
 const box = await p.evaluate(async () => { await document.fonts.ready; const t = document.querySelector('text'); return { ok: document.fonts.check('600 200px Mitr'), n: document.fonts.size, c: [...'Wangmai?'].map((_, i) => { const r = t.getExtentOfChar(i); return [r.x, r.width]; }) }; });
 console.log(JSON.stringify(box));
 const mid = (i) => box.c[i][0] + box.c[i][1] / 2;
-const T = { W: box.c[0][0] + 30, n: mid(1) + 14, m: mid(4) - 14, a: mid(5) + 6, cap: 452 - 186 * .69, x: 452 - 186 * .52 };
+const T = { W: box.c[0][0] + 46, n: mid(1) + 24, m: mid(4) - 20, a: mid(5) + 6, cap: 716 - 290 * .69, x: 716 - 290 * .52 };
 const f = friends(T);
-const art = `<rect width="1080" height="878" fill="#14645A"/>${O(540, 330, 380, '#1A7468')}${lights}
- <path d="M0 520Q260 440 540 462T1080 500V878H0z" fill="#1F8A5B"/><path d="M0 700Q300 610 620 640T1080 690V878H0z" fill="#25996A"/>
- ${word(0, 10, '#C98E00')}${word(0, 0, C.mango)}${f.onLetters}${f.front}`;
-await p.setContent(`${css}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 878">${art}</svg>`, { waitUntil: 'networkidle' });
+const art = `<rect width="2000" height="1270" fill="#14645A"/>${O(1000, 560, 620, '#1A7468')}${lights}
+ <path d="M0 780Q500 660 1000 690T2000 760V1270H0z" fill="#1F8A5B"/><path d="M0 940Q560 860 1150 890T2000 930V1270H0z" fill="#25996A"/>
+ ${word(0, 14, '#C98E00')}${word(0, 0, C.mango)}${f.onLetters}${f.front}${[[120, 1060], [430, 1130], [760, 1050], [1080, 1150], [1390, 1060], [1690, 1140], [1900, 1040], [250, 1210], [1540, 1220], [920, 1230]].map(([x, y], i) => [0, 72, 144, 216, 288].map((a) => O(x + 13 * Math.sin(a / 57.3), y - 13 * Math.cos(a / 57.3), 9, [C.cream, '#FFD9CF', C.mango][i % 3])).join('') + O(x, y, 8, C.orange)).join('')}`;
+await p.setContent(`${css}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1270">${art}</svg>`, { waitUntil: 'networkidle' });
 await p.evaluate(() => document.fonts.ready);
 await p.screenshot({ path: process.argv[2] ?? 'cover-pic.png' });
 await b.close();
