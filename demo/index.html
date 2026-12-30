@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wangmai preview</title>
+<meta name="claude:search" content="A clickable phone preview of a group chat planning bot. Type in a sample chat, mark which days you are free, lock in a day and answer an invite, switching between friends. Bright mango background with flat illustrated event covers. Also called an availability poll, group scheduler or party invite app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400..700&family=Mitr:wght@500&display=swap">
+<link rel="stylesheet" href="public/style.css">
+<link rel="stylesheet" href="demo/demo.css">
+</head>
+<body>
+<div class="stage">
+  <aside>
+    <h1>Wangmai</h1>
+    <p class="lead">Try it in a sample group chat. Tap the card, or type <b>plan</b> or <b>events</b>.</p>
+    <div class="ctl"><span id="as">Be someone else</span><div class="seg" id="people" role="group" aria-labelledby="as"></div></div>
+    <div class="ctl"><span id="lg">Language</span><div class="seg" id="langs" role="group" aria-labelledby="lg"><button data-l="en">English</button><button data-l="th">ไทย</button></div></div>
+    <button id="reset">Start over</button>
+    <p class="fine">Sample people and plans. Nothing here is sent or saved.</p>
+  </aside>
+  <div class="phone">
+    <div class="chathead"><b id="gname"></b><small id="gsub"></small></div>
+    <div class="log" id="log" tabindex="0" aria-label="Chat"></div>
+    <div class="tips" id="tips"></div>
+    <form class="compose" id="compose"><input id="msg" autocomplete="off" aria-label="Message" maxlength="100"><button aria-label="Send"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 20.5 21.5 12 3 3.5 3 10l12 2-12 2z"/></svg></button></form>
+    <div class="appveil" id="veil" hidden><div class="appsheet"><div id="app"></div></div></div>
+  </div>
+</div>
+<script type="module" src="demo/demo.js"></script>
+</body>
+</html>

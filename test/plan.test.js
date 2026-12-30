@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { createApi, toIcs } from '../src/api.js';
+import { memStore } from '../src/store-mem.js';
+import { d1Store } from '../src/store-d1.js';
+import { replyTo } from '../src/bot.js';
+import { sendReminders, makeSession, readSession } from '../src/worker.js';
+import { STRINGS } from '../public/i18n.js';
+
+// A D1 look-alike on SQLite, so the real SQL runs here.
+function fakeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  const wrap = (sql, a = []) => {
+    const args = /\?\d/.test(sql) ? [Object.fromEntries(a.map((v, i) => [String(i + 1), v]))] : a;
+    return { bind: (...b) => wrap(sql, b), all: async () => ({ results: db.prepare(sql).all(...args) }), first: async () => db.prepare(sql).get(...args) ?? null, run: async () => db.prepare(sql).run(...args) };
+  };
+  return { prepare: (s) => wrap(s), batch: async (l) => { for (const s of l) await s.run(); } };
+}
+const NOW = Date.parse('2027-01-04T05:00:00Z'); // Monday noon in Bangkok
+const now = () => NOW;
+const liffUrl = 'https://liff.line.me/1-x';
+const [A, B, C] = ['A', 'B', 'C'].map((id) => ({ id, name: `${id}-name`, picture: null }));
+const code = (c) => (e) => e.message === c;
+
+for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())]]) {
+  const setup = async () => {
+    const store = make();
+    for (const u of [A, B, C]) await store.saveUser(u);
+    const g = await store.upsertGroup({ token: 'tok', lineId: 'C1', name: 'Crew' });
+    return { store, g, api: createApi({ store, liffUrl, origin: 'https://x.dev', now }) };
+  };
+  const plan = { title: ' Hotpot <3 ', cover: 'hotpot', dates: ['2027-01-09', '2027-01-08', '2027-01-08'], time: '19:00', place: 'Ari', g: 'tok' };
+
+  test(`${name}: poll to invite to reminder`, async () => {
+    const { store, api } = await setup();
+    let r = await api('POST', '/events', plan, A);
+    const id = r.event.id;
+    assert.equal(r.event.title, 'Hotpot <3');
+    assert.deepEqual(r.event.options.map((o) => o.date), ['2027-01-08', '2027-01-09']);
+    assert.equal(r.event.voters, 1);
+    assert.match(JSON.stringify(r.card), /When are you free/);
+    await api('PUT', `/events/${id}/votes`, { votes: { '2027-01-08': 'no', '2027-01-09': 'yes' } }, B);
+    r = await api('PUT', `/events/${id}/votes`, { votes: { '2027-01-08': 'maybe' } }, C);
+    assert.deepEqual(r.event.options.map((o) => o.best), [false, true]);
+    r = await api('PUT', `/events/${id}/votes`, { votes: { '2027-01-08': null } }, C);
+    assert.deepEqual(r.event.myVotes, {});
+    await assert.rejects(api('POST', `/events/${id}/pick`, { date: '2027-01-09' }, B), code('host_only'));
+    await assert.rejects(api('PUT', `/events/${id}/rsvp`, { status: 'going' }, B), code('not_set'));
+    r = await api('POST', `/events/${id}/pick`, { date: '2027-01-09' }, A);
+    assert.equal(r.event.status, 'set');
+    assert.deepEqual(r.event.waiting.map((p) => p.id), ['B']);
+    await assert.rejects(api('PUT', `/events/${id}/votes`, { votes: {} }, B), code('poll_closed'));
+    await api('PUT', `/events/${id}/rsvp`, { status: 'maybe', note: 'late' }, B);
+    r = await api('PUT', `/events/${id}/rsvp`, { status: 'going' }, B);
+    assert.deepEqual(r.event.guests.map((g) => [g.id, g.status, g.note]), [['A', 'going', ''], ['B', 'going', 'late']]);
+    const sent = [];
+    const env = { LIFF_ID: '1-x' }, at = Date.parse('2027-01-08T03:00:00Z'), push = async (to, m) => sent.push([to, m]);
+    await sendReminders(env, store, NOW, push);
+    assert.equal(sent.length, 0);
+    await sendReminders(env, store, at, push);
+    await sendReminders(env, store, at, push);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0][0], 'C1');
+    assert.match(sent[0][1][0].text, /Tomorrow at 7pm: Hotpot/);
+    r = await api('PATCH', `/events/${id}`, { date: '2027-01-10' }, A);
+    assert.deepEqual(r.event.guests.map((g) => g.id), ['A']);
+    const ics = toIcs(await store.loadEvent(id), liffUrl, NOW);
+    assert.match(ics, /DTSTART:20270110T120000Z/);
+    r = await api('POST', `/events/${id}/cancel`, {}, A);
+    assert.equal(r.card.type, 'text');
+    await assert.rejects(api('PATCH', `/events/${id}`, { title: 'x' }, A), code('cancelled'));
+    assert.equal((await api('GET', '/events?g=tok', null, C)).events.length, 0);
+  });
+
+  test(`${name}: one date makes an invite, bad input is refused, lists are scoped`, async () => {
+    const { api } = await setup();
+    const r = await api('POST', '/events', { ...plan, dates: ['2027-01-09'] }, A);
+    assert.equal(r.event.status, 'set');
+    for (const [p, c] of [[{ title: ' ' }, 'need_title'], [{ dates: [] }, 'need_dates'], [{ dates: ['2027-01-03'] }, 'bad_date'], [{ dates: ['2027-02-30'] }, 'bad_date'], [{ time: '25:00' }, 'bad_time']])
+      await assert.rejects(api('POST', '/events', { ...plan, ...p }, A), code(c));
+    await assert.rejects(api('GET', '/events/nope', null, A), code('not_found'));
+    assert.equal((await api('GET', '/events', null, C)).events.length, 0);
+    assert.equal((await api('GET', '/events?g=tok', null, C)).events.length, 1);
+    assert.equal((await api('GET', '/events?g=wrong', null, C)).events.length, 0);
+  });
+
+  test(`${name}: bot speaks only when asked`, async () => {
+    const { store, api } = await setup();
+    const say = (text, extra = {}) => replyTo({ type: 'message', source: { groupId: 'C1', userId: 'A' }, message: { type: 'text', text, ...extra } }, { store, liffUrl, now });
+    for (const s of ['hello', 'plan b is better', 'the events were fun', 'พรุ่งนี้ว่างไหม']) assert.equal(await say(s), null, s);
+    assert.match(JSON.stringify(await say('plan')), /g=tok/);
+    assert.match(JSON.stringify(await say('ว่างไหม')), /เริ่มนัดเลย/);
+    assert.match(JSON.stringify(await say('/plan Ski & snow')), /t=Ski\+%26\+snow/);
+    assert.match(JSON.stringify(await say('@Wangmai events', { mention: { mentionees: [{ index: 0, length: 8, isSelf: true }] } })), /Nothing planned/);
+    const tag = { mention: { mentionees: [{ index: 0, length: 9, isSelf: true }] } };
+    assert.match(JSON.stringify(await say('@Wangmai? dinner friday', tag)), /t=dinner\+friday/);
+    assert.doesNotMatch(JSON.stringify(await say('@Wangmai?', tag)), /[?&]t=/);
+    await api('POST', '/events', plan, A);
+    assert.equal((await say('events'))[0].contents.type, 'carousel');
+    const other = await replyTo({ type: 'message', source: { groupId: 'C2', userId: 'A' }, message: { type: 'text', text: 'events' } }, { store, liffUrl, now });
+    assert.equal(other[0].type, 'text', 'another group must not see this group\'s plans');
+    assert.equal((await replyTo({ type: 'join', source: { groupId: 'C3' } }, { store, liffUrl, now })).length, 2);
+  });
+}
+
+test('sessions cannot be forged or outlive a week', async () => {
+  const env = { LINE_CHANNEL_SECRET: 's' };
+  const tk = await makeSession(env, { ...A, name: 'ทัช' }, NOW);
+  assert.equal((await readSession(env, tk, NOW)).name, 'ทัช');
+  assert.equal(await readSession(env, tk, NOW + 8 * 864e5), null);
+  assert.equal(await readSession({ LINE_CHANNEL_SECRET: 'other' }, tk, NOW), null);
+  assert.equal(await readSession(env, 'x.y', NOW), null);
+});
+
+test('every text exists in both languages, and cards share cleanly', async () => {
+  assert.deepEqual(Object.keys(STRINGS.th).sort(), Object.keys(STRINGS.en).sort());
+  const store = memStore();
+  await store.saveUser(A);
+  const api = createApi({ store, liffUrl, origin: 'https://x.dev', now });
+  const r = await api('POST', '/events', { title: 'x'.repeat(80), dates: ['2027-01-09'] }, A);
+  const walk = (o) => { if (o && typeof o === 'object') { if (o.action) { assert.equal(o.action.type, 'uri'); assert.ok(o.action.label.length <= 20); } if (o.type === 'text') assert.ok(o.text ?? o.contents); Object.values(o).forEach(walk); } };
+  walk(r.card);
+});

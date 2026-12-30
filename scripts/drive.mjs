@@ -1,0 +1,28 @@
+// Drives the preview like a person. node scripts/drive.mjs <url> <shots dir>
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(process.env.NODE_TOOLS ?? import.meta.url)('playwright');
+const [url, out] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: process.env.CHROME });
+const errors = [];
+const page = async (w, h) => { const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load/.test(m.text()) && errors.push(m.text())); await p.goto(url); await p.waitForSelector('.fx'); await p.waitForTimeout(500); return p; };
+const p = await page(1100, 860), s = (n, q = p) => q.screenshot({ path: `${out}/${n}.png` }), wait = () => p.waitForTimeout(350);
+await s('1-chat');
+await p.click('.fx [data-uri] >> nth=-1'); await p.waitForSelector('.days'); await wait();
+await p.click('[data-act=vote][data-v=yes] >> nth=1'); await p.click('[data-act=vote][data-v=maybe] >> nth=2'); await p.click('[data-act=vote][data-v=no] >> nth=0'); await wait();
+await s('2-vote');
+await p.click('[data-act=close]');
+await p.click('[data-p=mint]'); await p.click('.fx [data-uri] >> nth=-1'); await p.waitForSelector('[data-act=lock]'); await p.click('[data-act=lock]'); await wait(); await s('3-lock');
+await p.click('[data-act=pick].best'); await p.waitForTimeout(700); await s('4-invite');
+await p.click('[data-act=close]'); await p.click('[data-p=you]'); await wait(); await s('5-card');
+await p.locator('.fx').last().getByRole('button', { name: 'Going' }).click(); await p.waitForTimeout(400);
+await p.click('[data-act=say]'); await p.fill('#wm-say', 'Bringing <b>mangoes</b>'); await p.keyboard.press('Enter'); await wait(); await s('6-going');
+await p.click('[data-act=cal]'); await wait(); await s('7-cal'); await p.click('[data-act=shut]'); await p.click('[data-act=close]');
+await p.fill('#msg', 'plan'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); await p.locator('.fx').last().getByRole('button').click(); await wait();
+await p.fill('#wm-title', 'Beach day'); await p.click('[data-act=cover][data-id=beach]'); await p.click('[data-act=wk][data-id="7"]'); await wait(); await s('8-create');
+await p.selectOption('#wm-time', '10:00'); await p.fill('#wm-place', 'Bang Saen'); await p.click('[data-act=create]'); await p.waitForTimeout(500); await s('9-created');
+await p.click('[data-act=more]'); await p.click('[data-act=edit]'); await wait(); await p.fill('#wm-title', 'Beach weekend'); await p.click('[data-act=saveEdit]'); await wait();
+await p.click('[data-act=home]'); await wait(); await s('10-home');
+await p.click('.appveil [data-act=close]'); await p.click('#tips button >> nth=1'); await p.waitForTimeout(700); await s('11-events');
+const m = await page(390, 800); await s('12-mobile', m); await m.click('[data-l=th]'); await m.waitForTimeout(300); await m.click('.fx [data-uri] >> nth=-1'); await m.waitForTimeout(500); await s('13-thai', m);
+console.log('sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'errors', errors);
+await b.close();

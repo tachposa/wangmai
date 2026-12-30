@@ -1,0 +1,24 @@
+name = "wangmai"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wangmai"
+database_id = "9af5d075-6085-45ec-8168-6fb1a6ccc8cb"
+
+[vars]
+# From the LINE Login channel, LIFF tab. Not a secret.
+LIFF_ID = "2013495102-XWwhcRzh"
+
+# Secrets, set with: npx wrangler secret put NAME
+#   LINE_CHANNEL_SECRET
+#   LINE_CHANNEL_ACCESS_TOKEN
+
+[triggers]
+# 03:00 UTC = 10:00 in Bangkok: day-before reminders
+crons = ["0 3 * * *"]

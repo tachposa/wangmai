@@ -1,0 +1,72 @@
+// LINE Flex Messages. Every action is a link, because LINE only lets people share cards with link actions.
+import { t, fmtDate, fmtDay, fmtTime } from '../public/i18n.js';
+
+const MANGO = '#FFC72C', INK = '#22201C', GREY = '#77726A', PALE = '#F4F1EA', LEAF = '#14804A';
+const link = (label, uri) => ({ type: 'uri', label: label.slice(0, 20), uri });
+const txt = (text, o = {}) => ({ type: 'text', text: text || ' ', color: INK, size: 'sm', ...o });
+const box = (layout, contents, o = {}) => ({ type: 'box', layout, contents, ...o });
+const button = (label, uri, fill = MANGO, o = {}) =>
+  box('vertical', [txt(label, { weight: 'bold', align: 'center' })], {
+    backgroundColor: fill, cornerRadius: '14px', paddingTop: '13px', paddingBottom: '13px', paddingStart: '6px', paddingEnd: '6px', action: link(label, uri), ...o });
+const hero = (v, uri) => (v.origin.startsWith('https://') ? {
+  hero: { type: 'image', url: `${v.origin}/covers/${v.cover}.png`, size: 'full', aspectRatio: '2:1', aspectMode: 'cover', action: link(v.title, uri) } } : {});
+const bubble = (v, uri, contents) => ({
+  type: 'bubble', size: 'mega', ...hero(v, uri), body: box('vertical', contents, { paddingAll: '18px', backgroundColor: '#FFFFFF' }) });
+const flex = (altText, contents) => ({ type: 'flex', altText: altText.slice(0, 400), contents });
+const eventUrl = (liffUrl, v, extra = '') => `${liffUrl}?e=${v.id}${extra}`;
+
+export function pollBubble(v, liffUrl) {
+  const L = v.lang, url = eventUrl(liffUrl, v);
+  const shown = [...v.options].sort((a, b) => b.yes.length - a.yes.length || b.maybe.length - a.maybe.length || a.date.localeCompare(b.date))
+    .slice(0, 4).sort((a, b) => a.date.localeCompare(b.date));
+  const max = Math.max(1, v.voters);
+  const rows = shown.map((o) => box('horizontal', [
+    txt(fmtDate(o.date, L), { flex: 5, weight: o.best ? 'bold' : 'regular' }),
+    box('vertical', [box('vertical', [{ type: 'filler' }], {
+      width: `${Math.max(4, Math.round((o.yes.length / max) * 100))}%`, height: '10px', cornerRadius: '5px', backgroundColor: o.best ? MANGO : '#D9D3C6' })],
+    { flex: 5, height: '10px', cornerRadius: '5px', backgroundColor: PALE }),
+    txt(t(L, 'nFree', o.yes.length), { flex: 3, align: 'end', size: 'xs', color: o.best ? INK : GREY }),
+  ], { alignItems: 'center', spacing: 'md' }));
+  const more = v.options.length - shown.length;
+  return bubble(v, url, [
+    txt(v.title, { size: 'xl', weight: 'bold', wrap: true }),
+    txt(t(L, 'whenFree'), { color: GREY, margin: 'xs' }),
+    box('vertical', rows, { spacing: 'md', margin: 'lg' }),
+    ...(more > 0 ? [txt(t(L, 'moreDays', more), { size: 'xs', color: GREY, margin: 'md' })] : []),
+    button(t(L, 'markFree'), url, MANGO, { margin: 'xl' }),
+  ]);
+}
+
+export function inviteBubble(v, liffUrl) {
+  const L = v.lang, url = eventUrl(liffUrl, v), going = v.guests.filter((g) => g.status === 'going').length;
+  const reply = (label, r, fill) => button(label, eventUrl(liffUrl, v, `&r=${r}`), fill, { flex: 1 });
+  return bubble(v, url, [
+    txt([fmtDay(v.date, L), fmtTime(v.time, L)].filter(Boolean).join(' · '), { weight: 'bold', color: LEAF }),
+    txt(v.title, { size: 'xl', weight: 'bold', wrap: true, margin: 'xs' }),
+    ...(v.place ? [txt(v.place, { color: GREY, wrap: true, margin: 'xs' })] : []),
+    txt(t(L, 'hostedBy', v.host.name) + (going > 1 ? ` · ${t(L, 'nGoing', going)}` : ''), { size: 'xs', color: GREY, margin: 'md', wrap: true }),
+    box('horizontal', [reply(t(L, 'going'), 'going', MANGO), reply(t(L, 'maybe'), 'maybe', PALE), reply(t(L, 'cant'), 'no', PALE)],
+      { spacing: 'sm', margin: 'xl' }),
+  ]);
+}
+
+export const pollCard = (v, liffUrl) => flex(t(v.lang, 'altPoll', v.title), pollBubble(v, liffUrl));
+export const inviteCard = (v, liffUrl) => flex(t(v.lang, 'altInvite', v.title, fmtDate(v.date, v.lang)), inviteBubble(v, liffUrl));
+export const cancelledMessage = (v) => ({ type: 'text', text: t(v.lang, 'cancelledMsg', v.title) });
+export const reminderMessages = (v, liffUrl) => [{ type: 'text', text: t(v.lang, 'reminder', v.title, fmtTime(v.time, v.lang)) }, inviteCard(v, liffUrl)];
+
+export function startCard(L, liffUrl, groupToken, { title = '', welcome = false } = {}) {
+  const q = new URLSearchParams({ new: '1', ...(groupToken ? { g: groupToken } : {}), ...(title ? { t: title } : {}) });
+  return flex(t(L, welcome ? 'welcomeTitle' : 'startTitle'), {
+    type: 'bubble', size: 'kilo',
+    body: box('vertical', [
+      txt(t(L, welcome ? 'welcomeTitle' : 'startTitle'), { size: 'lg', weight: 'bold', wrap: true }),
+      txt(t(L, welcome ? 'welcomeBody' : 'startBody'), { wrap: true, margin: 'sm', color: GREY }),
+      button(t(L, 'planSomething'), `${liffUrl}?${q}`, MANGO, { margin: 'xl' }),
+    ], { paddingAll: '18px', backgroundColor: '#FFFFFF' }),
+  });
+}
+
+export function listCard(L, views, liffUrl) {
+  return flex(t(L, 'comingUp'), { type: 'carousel', contents: views.slice(0, 10).map((v) => (v.status === 'set' ? inviteBubble : pollBubble)(v, liffUrl)) });
+}

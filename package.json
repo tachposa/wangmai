@@ -1,0 +1,18 @@
+{
+  "name": "wangmai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Find a day and plan events with friends inside LINE",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test",
+    "db:local": "wrangler d1 execute wangmai --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute wangmai --remote --file=schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "node": "^22.24.0",
+    "wrangler": "^4.177.0"
+  }
+}
