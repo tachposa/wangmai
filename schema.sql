@@ -20,3 +20,5 @@ CREATE TABLE IF NOT EXISTS rsvps (
   event_id TEXT NOT NULL, user_id TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (event_id, user_id));
 CREATE INDEX IF NOT EXISTS rsvps_user ON rsvps (user_id);
+CREATE TABLE IF NOT EXISTS place_votes (
+  event_id TEXT NOT NULL, name TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (event_id, name, user_id));

@@ -39,11 +39,12 @@ export function pollBubble(v, liffUrl) {
 
 export function inviteBubble(v, liffUrl) {
   const L = v.lang, url = eventUrl(liffUrl, v), going = v.guests.filter((g) => g.status === 'going').length;
+  const lead = v.places.find((p) => p.best);
   const reply = (label, r, fill) => button(label, eventUrl(liffUrl, v, `&r=${r}`), fill, { flex: 1 });
   return bubble(v, url, [
     txt([fmtDay(v.date, L), fmtTime(v.time, L)].filter(Boolean).join(' · '), { weight: 'bold', color: LEAF }),
     txt(v.title, { size: 'xl', weight: 'bold', wrap: true, margin: 'xs' }),
-    ...(v.place ? [txt(v.place, { color: GREY, wrap: true, margin: 'xs' })] : []),
+    txt(v.place || (lead ? t(L, 'placeLead', lead.name) : t(L, 'placeOpen')), { color: GREY, wrap: true, margin: 'xs' }),
     txt(t(L, 'hostedBy', v.host.name) + (going > 1 ? ` · ${t(L, 'nGoing', going)}` : ''), { size: 'xs', color: GREY, margin: 'md', wrap: true }),
     box('horizontal', [reply(t(L, 'going'), 'going', MANGO), reply(t(L, 'maybe'), 'maybe', PALE), reply(t(L, 'cant'), 'no', PALE)],
       { spacing: 'sm', margin: 'xl' }),

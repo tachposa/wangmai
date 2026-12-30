@@ -87,6 +87,28 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     assert.equal((await api('GET', '/events?g=wrong', null, C)).events.length, 0);
   });
 
+  test(`${name}: friends vote on a place until the host picks one`, async () => {
+    const { api } = await setup();
+    let r = await api('POST', '/events', { ...plan, place: '' }, A);
+    const id = r.event.id, put = (name, on, u) => api('PUT', `/events/${id}/place`, { name, on }, u);
+    await put('Ari  "Som" <Tam>', true, B);
+    r = await put('ari "som" <tam>', true, C);
+    assert.deepEqual(r.event.places.map((p) => [p.name, p.by.map((u) => u.id), p.mine]), [['Ari "Som" <Tam>', ['B', 'C'], true]]);
+    r = await put('Siam', true, A);
+    assert.deepEqual(r.event.places.map((p) => p.best), [true, false]);
+    r = await put('Siam', false, A);
+    assert.equal(r.event.places.length, 1);
+    await assert.rejects(put(' ', true, A), code('need_place'));
+    for (let i = 0; i < 7; i++) await put(`p${i}`, true, A);
+    await assert.rejects(put('ninth', true, A), code('many_places'));
+    await assert.rejects(api('PATCH', `/events/${id}`, { place: 'Siam' }, B), code('host_only'));
+    r = await api('POST', `/events/${id}/pick`, { date: '2027-01-09' }, A);
+    assert.match(JSON.stringify(r.card), /Leading place: Ari/);
+    r = await api('PATCH', `/events/${id}`, { place: 'Siam' }, A);
+    assert.equal(r.event.place, 'Siam');
+    await assert.rejects(put('Ari', true, B), code('place_set'));
+  });
+
   test(`${name}: bot speaks only when asked`, async () => {
     const { store, api } = await setup();
     const say = (text, extra = {}) => replyTo({ type: 'message', source: { groupId: 'C1', userId: 'A' }, message: { type: 'text', text, ...extra } }, { store, liffUrl, now });

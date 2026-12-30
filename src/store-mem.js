@@ -13,7 +13,7 @@ export function memStore() {
     async group(token) { return [...groups.values()].find((g) => g.token === token) ?? null; },
     async leaveGroup(lineId) { const g = groups.get(lineId); if (g) g.active = 0; },
     async saveUser(u) { users.set(u.id, { ...u }); },
-    async createEvent(e, dates) { events.set(e.id, { event: { reminded: 0, ...e }, dates: [...dates].sort(), votes: new Map(), rsvps: new Map() }); },
+    async createEvent(e, dates) { events.set(e.id, { event: { reminded: 0, ...e }, dates: [...dates].sort(), votes: new Map(), rsvps: new Map(), places: [] }); },
     async updateEvent(id, patch) { Object.assign(events.get(id).event, patch); },
     async loadEvent(id) {
       const r = events.get(id);
@@ -24,12 +24,18 @@ export function memStore() {
         dates: [...r.dates],
         votes: [...r.votes].map(([k, value]) => { const [uid, date] = k.split('|'); return { date, value, ...who(uid) }; }),
         rsvps: [...r.rsvps].map(([uid, v]) => ({ ...v, ...who(uid) })),
+        places: r.places.map((p) => ({ place: p.name, ...who(p.uid) })),
       };
     },
     async setVotes(id, userId, votes) {
       for (const [d, v] of Object.entries(votes)) v ? events.get(id).votes.set(`${userId}|${d}`, v) : events.get(id).votes.delete(`${userId}|${d}`);
     },
     async setRsvp(id, userId, status, note) { events.get(id).rsvps.set(userId, { status, note }); },
+    async votePlace(id, uid, name, on) {
+      const r = events.get(id), has = r.places.some((p) => p.uid === uid && p.name === name);
+      if (on && !has) r.places.push({ uid, name });
+      if (!on) r.places = r.places.filter((p) => p.uid !== uid || p.name !== name);
+    },
     async clearRsvps(id, keep) { const m = events.get(id).rsvps; for (const k of [...m.keys()]) if (k !== keep) m.delete(k); },
     async listIds({ userId = '', groupToken = '', from }) {
       return [...events.values()].filter(({ event: e, votes, rsvps }) => e.status !== 'cancelled' && e.last_date >= from && (

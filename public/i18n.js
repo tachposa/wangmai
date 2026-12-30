@@ -21,6 +21,7 @@ const en = {
   cancelled: 'This one is called off', share: 'Share to chat', sent: 'Posted to the chat', shared: 'Shared', shareFail: 'Could not post it. Tap share to try again.',
   date: 'Date', dateChange: 'Changing the date asks everyone to answer again.', saveChanges: 'Save changes', back: 'Back', close: 'Close', done: 'Done', loading: 'Loading',
   oops: 'Something went wrong. Please try again.', notFound: 'We could not find that plan.', closed: 'The day was just decided. Here is the latest.', retry: 'Try again',
+  whereTo: 'Where to?', placeEx: 'Suggest a place', add: 'Add', usePlace: 'Use this', placeOpen: 'Place not decided yet', placeLead: (x) => `Leading place: ${x}`, placeSet: 'The place was just decided.', manyPlaces: 'Up to 8 places at a time', nVotes: (n) => `${n} ${n === 1 ? 'vote' : 'votes'}`,
   polling: 'Finding a day', cover: 'Cover', any: 'Any time', prev: 'Previous month', next: 'Next month', more: 'More', pastDay: 'That day has passed',
 };
 const th = {
@@ -43,6 +44,7 @@ const th = {
   cancelled: 'นัดนี้ยกเลิกแล้ว', share: 'แชร์ลงแชต', sent: 'ส่งลงแชตแล้ว', shared: 'แชร์แล้ว', shareFail: 'ส่งไม่สำเร็จ แตะแชร์เพื่อลองอีกครั้ง',
   date: 'วันที่', dateChange: 'ถ้าเปลี่ยนวัน ทุกคนจะต้องตอบใหม่', saveChanges: 'บันทึก', back: 'กลับ', close: 'ปิด', done: 'เสร็จแล้ว', loading: 'กำลังโหลด',
   oops: 'มีบางอย่างผิดพลาด ลองอีกครั้งนะ', notFound: 'หานัดนี้ไม่เจอ', closed: 'เพิ่งได้วันแล้ว นี่คือข้อมูลล่าสุด', retry: 'ลองอีกครั้ง',
+  whereTo: 'ไปที่ไหนดี', placeEx: 'เสนอสถานที่', add: 'เพิ่ม', usePlace: 'เอาที่นี่', placeOpen: 'ยังไม่ได้เลือกสถานที่', placeLead: (x) => `ที่นำอยู่: ${x}`, placeSet: 'เพิ่งเลือกสถานที่ไปแล้ว', manyPlaces: 'เสนอได้ไม่เกิน 8 ที่', nVotes: (n) => `${n} โหวต`,
   polling: 'กำลังหาวัน', cover: 'ภาพปก', any: 'ไม่ระบุ', prev: 'เดือนก่อน', next: 'เดือนถัดไป', more: 'เพิ่มเติม', pastDay: 'วันนี้ผ่านไปแล้ว',
 };
 export const STRINGS = { en, th };

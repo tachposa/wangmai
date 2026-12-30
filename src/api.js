@@ -9,12 +9,12 @@ export class ApiError extends Error {
 const fail = (status, code) => { throw new ApiError(status, code); };
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => (b % 36).toString(36)).join('');
 
-const MAX_DATES = 14;
+const MAX_DATES = 14, MAX_PLACES = 8;
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const cleanTime = (t) => (!t ? '' : isTime(t) ? t : fail(400, 'bad_time'));
 
 /** Turns stored rows into what the app and the cards show. */
-export function buildView({ event: e, dates, votes, rsvps }, meId) {
+export function buildView({ event: e, dates, votes, rsvps, places: placeVotes }, meId) {
   const person = ({ id, name, picture }) => ({ id, name, picture: picture || null });
   const options = dates.map((date) => {
     const by = (v) => votes.filter((x) => x.date === date && x.value === v).map(person);
@@ -25,6 +25,10 @@ export function buildView({ event: e, dates, votes, rsvps }, meId) {
   const top = Math.max(0, ...options.map(score));
   const telling = new Set(votes.map((v) => v.id)).size > 1 && options.some((o) => score(o) < top);
   for (const o of options) o.best = telling && o.yes.length > 0 && score(o) === top;
+  // A suggested place exists for as long as someone votes for it.
+  const places = [...Map.groupBy(placeVotes, (p) => p.place)].map(([name, by]) => ({ name, by: by.map(person), mine: by.some((p) => p.id === meId) }));
+  const most = Math.max(0, ...places.map((p) => p.by.length));
+  for (const p of places) p.best = p.by.length === most && places.some((o) => o.by.length < most);
   const answered = new Set(rsvps.map((r) => r.id));
   const waiting = [...new Map(votes.filter((v) => !answered.has(v.id)).map((v) => [v.id, person(v)])).values()];
   return {
@@ -37,6 +41,7 @@ export function buildView({ event: e, dates, votes, rsvps }, meId) {
     myVotes: Object.fromEntries(votes.filter((v) => v.id === meId).map((v) => [v.date, v.value])),
     guests: rsvps.map((r) => ({ ...person(r), status: r.status, note: r.note })),
     waiting: e.status === 'set' ? waiting : [],
+    places,
   };
 }
 
@@ -107,6 +112,18 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
         if (!['going', 'maybe', 'no'].includes(body.status)) fail(400, 'bad_rsvp');
         const old = r.rsvps.find((x) => x.id === user.id)?.note ?? '';
         await store.setRsvp(id, user.id, body.status, body.note === undefined ? old : text(body.note, 80));
+        return result(id, user);
+      }
+
+      if (method === 'PUT' && action === 'place') {
+        const r = await load(id);
+        if (r.event.status === 'cancelled') fail(409, 'cancelled');
+        if (r.event.place) fail(409, 'place_set');
+        const typed = text(body.name, 120).replace(/\s+/g, ' ') || fail(400, 'need_place');
+        const names = [...new Set(r.places.map((p) => p.place))];
+        const name = names.find((n) => n.toLowerCase() === typed.toLowerCase());
+        if (!name && body.on && names.length >= MAX_PLACES) fail(400, 'many_places');
+        await store.votePlace(id, user.id, name ?? typed, !!body.on);
         return result(id, user);
       }
 

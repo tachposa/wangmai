@@ -138,6 +138,11 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
   };
   const by = (v) => `<p class="by">${face(v.host)}${esc(t('hostedBy', v.host.name))}</p>`;
 
+  // Shown until the host settles on a place. Rows use their position as id, because names can hold any character.
+  const where = (v) => (v.place || v.status === 'cancelled' ? '' : `<section class="where"><h2>${t('whereTo')}</h2>
+    ${v.places.length ? `<ul>${v.places.map((p, i) => `<li class="${p.best ? 'best' : ''}"><button class="spot" data-act="spot" data-id="${i}" aria-pressed="${p.mine}"><span class="tick">${ICON.yes}</span><span class="grow"><b>${esc(p.name)}</b><small>${t('nVotes', p.by.length)}</small></span>${faces(p.by, 3)}</button>${v.isHost ? `<button class="use" data-act="usePlace" data-id="${i}" aria-label="${esc(`${t('usePlace')}: ${p.name}`)}">${t('usePlace')}</button>` : ''}</li>`).join('')}</ul>` : ''}
+    ${v.places.length < 8 ? `<form class="say" data-form="place"><input id="wm-spot" maxlength="120" aria-label="${t('placeEx')}" placeholder="${t('placeEx')}" autocomplete="off"><button>${t('add')}</button></form>` : ''}</section>`);
+
   function pollRow(o) {
     const mine = view.myVotes[o.date];
     const b = (v, label) => `<button class="${v}" data-act="vote" data-id="${o.date}" data-v="${v}" aria-pressed="${mine === v}" aria-label="${fmtDate(o.date, L)}: ${label}">${ICON[v]}</button>`;
@@ -148,13 +153,14 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
   }
   function drawEvent() {
     const v = view, keep = $('.scroll')?.scrollTop ?? 0, at = root.ownerDocument.activeElement?.dataset ?? {}, sel = at.act && `[data-act="${at.act}"]${at.id ? `[data-id="${at.id}"]` : ''}${at.v ? `[data-v="${at.v}"]` : ''}`;
+    const typed = $('#wm-spot')?.value ?? '', typing = root.ownerDocument.activeElement?.id === 'wm-spot';
     let body, foot = '';
     if (v.status === 'polling') {
       body = `<h1>${esc(v.title)}</h1>${by(v)}${facts(v)}
         <div class="row"><h2>${t('tapFree')}</h2><button class="small" data-act="all">${t('allFree')}</button></div>
         <ul class="days">${v.options.map(pollRow).join('')}</ul>
         <p class="legend"><span class="yes">${ICON.yes}${t('free')}</span><span class="maybe">${ICON.maybe}${t('maybe')}</span><span class="no">${ICON.no}${t('cant')}</span></p>
-        <p class="hint">${t('answered', v.voters)}</p>`;
+        <p class="hint">${t('answered', v.voters)}</p>${where(v)}`;
       foot = v.isHost ? `<button class="cta" data-act="lock">${t('lockDay')}</button>` : Object.keys(v.myVotes).length ? `<button class="cta" data-act="close">${t('done')}</button>` : '';
     } else {
       const me = v.guests.find((g) => g.isMe), off = v.status === 'cancelled';
@@ -165,12 +171,13 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
         ${off ? '' : `<h2>${t('areYouIn')}</h2><div class="rsvp">${rb('going', 'yes', t('going'))}${rb('maybe', 'maybe', t('maybe'))}${rb('no', 'no', t('cant'))}</div>
         ${me ? (noteOpen ? `<form class="say" data-form="note"><input id="wm-say" maxlength="80" aria-label="${t('addNote')}" placeholder="${t('noteEx')}" value="${esc(me.note)}"><button>${t('save')}</button></form>`
           : `<button class="link" data-act="say">${esc(me.note) || t('addNote')}</button>`) : ''}
-        ${me && me.status !== 'no' ? `<button class="wide" data-act="cal">${ICON.cal}${t('addCal')}</button>` : ''}`}
+        ${me && me.status !== 'no' ? `<button class="wide" data-act="cal">${ICON.cal}${t('addCal')}</button>` : ''}${where(v)}`}
         <div class="guests">${list('going', t('going'))}${list('maybe', t('maybe'))}${list('no', t('cant'))}
         ${v.waiting.length && !off ? `<h3>${t('waiting')} <i>${v.waiting.length}</i></h3><div class="wait">${faces(v.waiting, 8)}</div>` : ''}</div>`;
     }
     page(`${hero(v, plans.length > 0 || v.fresh)}<main>${body}</main>`, foot);
     $('.scroll').scrollTop = keep;
+    if ($('#wm-spot')) { $('#wm-spot').value = typed; if (typing) $('#wm-spot').focus({ preventScroll: true }); }
     if (sel) $(sel)?.focus({ preventScroll: true });
   }
   let card = null, meId = null;
@@ -215,7 +222,14 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     drawEvent();
     if (status === 'going' && was !== 'going') confetti();
   }
+  async function votePlace(name, on) {
+    await queue; // let day taps land first, so an older answer cannot overwrite this one
+    take(await api('PUT', `/events/${view.id}/place`, { name, on }));
+    drawEvent();
+  }
   async function problem(e) {
+    if (e.code === 'place_set' && view) { await openEvent(view.id); return toast(t('placeSet')); }
+    if (e.code === 'many_places') return toast(t('manyPlaces'));
     if (['poll_closed', 'cancelled', 'not_set'].includes(e.code) && view) { await openEvent(view.id); toast(t('closed')); return; }
     if (e.code === 'past_date') return toast(t('pastDay'));
     if (e.code === 'not_found') { page(`<div class="empty"><h2>${t('notFound')}</h2></div>`, `<button class="cta" data-act="home">${t('myPlans')}</button>`); return; }
@@ -272,6 +286,18 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
       await postCard();
     },
     rsvp: (b) => rsvp(b.dataset.v),
+    spot: (b) => { const p = view.places[b.dataset.id]; return votePlace(p.name, !p.mine); },
+    async addSpot() {
+      const name = $('#wm-spot').value.trim();
+      if (!name) return $('#wm-spot').focus();
+      await votePlace(name, true);
+      if ($('#wm-spot')) $('#wm-spot').value = '';
+    },
+    async usePlace(b) {
+      take(await api('PATCH', `/events/${view.id}`, { place: view.places[b.dataset.id].name }));
+      drawEvent();
+      if (view.status === 'set') await postCard(); else toast(t('saved'));
+    },
     say: () => { noteOpen = true; drawEvent(); $('#wm-say').focus(); },
     share: () => postCard(),
     more: () => sheet(`<button class="wide" data-act="edit">${t('edit')}</button><button class="wide bad" data-act="askCancel">${t('cancelPlan')}</button><button class="link" data-act="shut">${t('close')}</button>`),
@@ -304,7 +330,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     if (b && !b.disabled) run(b.dataset.act, b);
   };
   const onInput = (e) => { const f = e.target.dataset.field; if (f && draft) draft[f] = e.target.value; };
-  const onSubmit = (e) => { e.preventDefault(); const v = $('#wm-say').value; noteOpen = false; rsvp(view.guests.find((g) => g.isMe).status, v).catch(problem); };
+  const onSubmit = (e) => { e.preventDefault(); if (e.target.dataset.form === 'place') return run('addSpot'); const v = $('#wm-say').value; noteOpen = false; rsvp(view.guests.find((g) => g.isMe).status, v).catch(problem); };
   const onKey = (e) => { if (e.key === 'Escape') closeSheet(); };
   for (const [n, h] of [['click', onClick], ['input', onInput], ['submit', onSubmit], ['keydown', onKey]]) root.addEventListener(n, h);
 

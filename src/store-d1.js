@@ -34,12 +34,13 @@ export function d1Store(db) {
       const event = await first(`SELECT e.*, u.name AS host_name, u.picture AS host_picture
         FROM events e LEFT JOIN users u ON u.id = e.host_id WHERE e.id = ?`, id);
       if (!event) return null;
-      const [dates, votes, rsvps] = await Promise.all([
+      const [dates, votes, rsvps, places] = await Promise.all([
         all('SELECT date FROM event_dates WHERE event_id = ? ORDER BY date', id),
         all('SELECT v.date, v.value, u.id, u.name, u.picture FROM votes v JOIN users u ON u.id = v.user_id WHERE v.event_id = ? ORDER BY v.rowid', id),
         all('SELECT r.status, r.note, u.id, u.name, u.picture FROM rsvps r JOIN users u ON u.id = r.user_id WHERE r.event_id = ? ORDER BY r.rowid', id),
+        all('SELECT p.name AS place, u.id, u.name, u.picture FROM place_votes p JOIN users u ON u.id = p.user_id WHERE p.event_id = ? ORDER BY p.rowid', id),
       ]);
-      return { event, dates: dates.map((d) => d.date), votes, rsvps };
+      return { event, dates: dates.map((d) => d.date), votes, rsvps, places };
     },
     async setVotes(id, userId, votes) {
       const list = Object.entries(votes);
@@ -50,6 +51,9 @@ export function d1Store(db) {
     },
     setRsvp: (id, userId, status, note) => run(`INSERT INTO rsvps (event_id, user_id, status, note) VALUES (?, ?, ?, ?)
       ON CONFLICT (event_id, user_id) DO UPDATE SET status = excluded.status, note = excluded.note`, id, userId, status, note),
+    votePlace: (id, userId, name, on) => run(on
+      ? 'INSERT OR IGNORE INTO place_votes (event_id, name, user_id) VALUES (?, ?, ?)'
+      : 'DELETE FROM place_votes WHERE event_id = ? AND name = ? AND user_id = ?', id, name, userId),
     clearRsvps: (id, keepUser) => run('DELETE FROM rsvps WHERE event_id = ? AND user_id <> ?', id, keepUser),
 
     async listIds({ userId = '', groupToken = '', from }) {

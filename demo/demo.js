@@ -25,11 +25,14 @@ async function seed() {
   const bad = await api('POST', '/events', { title: th ? 'ตีแบด' : 'Badminton', cover: 'sport', dates: [nextDow(3)], time: '19:30', place: 'Ari', g: 'crew', lang }, beam);
   await api('PUT', `/events/${bad.event.id}/rsvp`, { status: 'going', note: th ? 'มีลูกแบดแล้ว' : 'I have shuttles' }, ploy);
   const dates = [nextDow(5), nextDow(6), nextDow(0), nextDow(6, 1)];
-  const hot = await api('POST', '/events', { title: th ? 'กินชาบูกัน' : 'Hotpot night', cover: 'hotpot', dates, time: '18:30', place: 'Siam', note: th ? 'ใครกินเผ็ดไม่ได้บอกด้วยนะ' : 'Tell me if you can\'t do spicy', g: 'crew', lang }, mint);
+  const hot = await api('POST', '/events', { title: th ? 'กินชาบูกัน' : 'Hotpot night', cover: 'hotpot', dates, time: '18:30', note: th ? 'ใครกินเผ็ดไม่ได้บอกด้วยนะ' : 'Tell me if you can\'t do spicy', g: 'crew', lang }, mint);
   const v = (u, l) => api('PUT', `/events/${hot.event.id}/votes`, { votes: Object.fromEntries(dates.map((d, i) => [d, l[i]])) }, u);
   await v(mint, ['yes', 'yes', 'maybe', 'yes']);
   await v(beam, ['no', 'yes', 'yes', 'maybe']);
-  const r = await v(ploy, ['maybe', 'yes', 'no', 'no']);
+  await v(ploy, ['maybe', 'yes', 'no', 'no']);
+  const spot = (u, name) => api('PUT', `/events/${hot.event.id}/place`, { name, on: true }, u);
+  await spot(mint, th ? 'สยาม' : 'Siam'); await spot(beam, th ? 'อารีย์' : 'Ari');
+  const r = await spot(ploy, th ? 'สยาม' : 'Siam');
   log = [
     { who: ploy, text: th ? 'อยากกินชาบูอะ' : 'craving hotpot' }, { who: beam, text: th ? 'ไปดิ วันไหนดี' : 'yes please. when?' },
     { who: mint, flex: r.card }, { who: mint, text: th ? 'บอกวันว่างกันหน่อย' : 'tap when you\'re free' },
