@@ -133,7 +133,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     const old = view.options.map((o) => o.date);
     draft = { dates: new Set(), old: new Set(old), month: (old.find((d) => d >= today) ?? today).slice(0, 7) };
     page(`<div class="top"><h1>${t('addDays')}</h1>${iconBtn('event', 'close', t('close'))}</div>
-      <p class="hint">${t('addDaysHint')}</p><div id="wm-days">${quick()}${calendar()}</div>`, createCta());
+      <div id="wm-days">${quick()}${calendar()}</div>`, createCta());
   }
   function startEdit() {
     draft = { title: view.title, cover: view.cover, time: view.time, place: view.place, note: view.note, date: view.date };
@@ -177,7 +177,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     if (v.status === 'polling') {
       body = `<h1>${esc(v.title)}</h1>${by(v)}${facts(v)}
         <div class="row"><h2>${t('tapFree')}</h2><button class="small" data-act="all">${t('allFree')}</button></div>
-        <ul class="days">${v.options.map(pollRow).join('')}${v.isHost && v.options.length < 14 ? `<li><button class="day adder" data-act="moreDays"><span class="d">${ICON.plus}</span><span><b>${t('addDays')}</b><small>${t('addDaysHint')}</small></span></button></li>` : ''}</ul>
+        <ul class="days">${v.options.map(pollRow).join('')}${v.isHost && v.options.length < 14 ? `<li><button class="day adder" data-act="moreDays"><span class="d">${ICON.plus}</span><b>${t('addDays')}</b></button></li>` : ''}</ul>
         <p class="legend"><span class="yes">${ICON.yes}${t('free')}</span><span class="maybe">${ICON.maybe}${t('maybe')}</span><span class="no">${ICON.no}${t('cant')}</span></p>
         <p class="hint">${t('answered', v.voters)}. ${t('seeWho')}</p>${nudge(v)}${where(v)}`;
       foot = isPast(v) ? again() : v.isHost ? `<button class="cta" data-act="lock">${t('lockDay')}</button>` : Object.keys(v.myVotes).length ? `<button class="cta" data-act="close">${t('done')}</button>` : '';
