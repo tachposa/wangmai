@@ -38,12 +38,12 @@ export function memStore() {
       if (!on) r.places = r.places.filter((p) => p.uid !== uid || p.name !== name);
     },
     async clearRsvps(id, keep) { const m = events.get(id).rsvps; for (const k of [...m.keys()]) if (k !== keep) m.delete(k); },
-    async listIds({ userId = '', groupToken = '', from }) {
-      return [...events.values()].filter(({ event: e, votes, rsvps }) => e.status !== 'cancelled' && e.last_date >= from && (
+    async listIds({ userId = '', groupToken = '', from, before = '' }) {
+      return [...events.values()].filter(({ event: e, votes, rsvps }) => e.status !== 'cancelled' && e.last_date >= from && (!before || e.last_date < before) && (
         (groupToken && e.group_token === groupToken)
         || (userId && (e.host_id === userId || rsvps.has(userId) || [...votes.keys()].some((k) => k.startsWith(userId + '|'))))))
-        .sort((a, b) => (a.event.date ?? a.event.last_date).localeCompare(b.event.date ?? b.event.last_date))
-        .slice(0, 20).map((r) => r.event.id);
+        .sort((a, b) => (a.event.date ?? a.event.last_date).localeCompare(b.event.date ?? b.event.last_date) * (before ? -1 : 1))
+        .slice(0, before ? 5 : 20).map((r) => r.event.id);
     },
     async dueReminders(date) {
       const byToken = new Map([...groups.values()].map((g) => [g.token, g]));

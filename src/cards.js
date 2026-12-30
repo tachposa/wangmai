@@ -65,6 +65,20 @@ export const startCard = (L, liffUrl, groupToken, { title = '' } = {}) => smallC
   button(t(L, 'planSomething'), newPlanUrl(liffUrl, groupToken, title), MANGO, { margin: 'xl' }),
 ]);
 
+/** A free reminder the host posts in the chat. LINE doesn't tell us who is in the group, so an open poll names who has answered. */
+export function nudgeCard(v, liffUrl) {
+  const L = v.lang, set = v.status === 'set', head = t(L, set ? 'nudgeSet' : 'nudgePoll');
+  const done = set ? v.guests : [...new Map(v.options.flatMap((o) => [...o.yes, ...o.maybe, ...o.no]).map((p) => [p.id, p])).values()];
+  const list = (key, people) => t(L, key, people.slice(0, 6).map((p) => p.name).join(', ') + (people.length > 6 ? ` +${people.length - 6}` : ''));
+  const who = v.waiting.length ? list('nudgeWait', v.waiting) : done.length ? list('nudgeDone', done) : '';
+  return smallCard(`${v.title}: ${head}`, [
+    txt([v.title, set && fmtDate(v.date, L)].filter(Boolean).join(' · '), { color: LEAF, weight: 'bold', wrap: true }),
+    txt(head, { size: 'lg', weight: 'bold', wrap: true, margin: 'xs' }),
+    ...(who ? [txt(who, { wrap: true, margin: 'sm', color: GREY })] : []),
+    button(t(L, set ? 'answer' : 'markFree'), eventUrl(liffUrl, v), MANGO, { margin: 'xl' }),
+  ]);
+}
+
 /** One hello for everyone, in both languages, because the bot can't know which one a new group speaks. */
 export const welcomeCard = (liffUrl, groupToken) => smallCard(`${t('en', 'welcomeTitle')} ${t('th', 'welcomeTitle')}`, [
   txt(`${t('en', 'welcomeTitle')} ${t('th', 'welcomeTitle')}`, { size: 'lg', weight: 'bold', wrap: true }),

@@ -13,7 +13,7 @@ const en = {
   newPlan: 'New plan', whatDoing: 'What are you planning?', titleHint: 'Hotpot night', whichDays: 'Which days could work?',
   daysHint: 'Tap every day that works. Pick just one if the date is set.', thisWeekend: 'This weekend', nextWeekend: 'Next weekend', clear: 'Clear',
   time: 'Time', timeHint: 'Optional', place: 'Place', placeHint: 'Add a place, or decide later', note: 'Note', noteHint: 'Anything people should know',
-  askFriends: (n) => `Ask about ${n} days`, makeInvite: 'Create the invite', pickDay: 'Pick a day to continue', addTitle: 'Give it a name first', tooMany: 'Up to 14 days at a time', addDays: 'Add more days', addDaysHint: 'Answers so far stay. Everyone can mark the new days.', addNDays: (n) => `Add ${n} ${n === 1 ? 'day' : 'days'}`,
+  askFriends: (n) => `Ask about ${n} days`, makeInvite: 'Create the invite', pickDay: 'Pick a day to continue', addTitle: 'Give it a name first', tooMany: 'Up to 14 days at a time', addDays: 'Add another day', addDaysHint: 'Answers so far stay', addNDays: (n) => `Add ${n} ${n === 1 ? 'day' : 'days'}`,
   tapFree: 'When are you free?', saved: 'Saved', seeWho: 'Tap a day to see who.', free: 'Free', best: 'Best day', nobody: 'No one yet', answered: (n) => `${n} ${n === 1 ? 'person has' : 'people have'} answered`,
   allFree: 'Free on all', lockDay: 'Lock in a day', lockTitle: 'Which day is it?', lockBody: 'This closes the poll and creates the invite.',
   areYouIn: 'Are you in?', addNote: 'Add a note for the group', noteEx: 'Bringing dessert', save: 'Save', addCal: 'Add to calendar', gcal: 'Google Calendar', ics: 'Apple or other calendar', map: 'Open map',
@@ -23,6 +23,7 @@ const en = {
   oops: 'Something went wrong. Please try again.', notFound: 'We could not find that plan.', closed: 'The day was just decided. Here is the latest.', retry: 'Try again',
   whereTo: 'Where to?', placeEx: 'Suggest a place', add: 'Add', usePlace: 'Use this', placeOpen: 'Place not decided yet', placeLead: (x) => `Leading place: ${x}`, placeSet: 'The place was just decided.', manyPlaces: 'Up to 8 places at a time', nVotes: (n) => `${n} ${n === 1 ? 'vote' : 'votes'}`,
   polling: 'Finding a day', cover: 'Cover', any: 'Any time', prev: 'Previous month', next: 'Next month', more: 'More', pastDay: 'That day has passed',
+  again: 'Plan it again', pastPlans: 'Past plans', noDay: 'No day was picked', nudge: 'Nudge the chat', nudgePoll: 'Still need your days', nudgeSet: 'Are you coming?', nudgeDone: (x) => `Answered: ${x}`, nudgeWait: (x) => `Waiting for ${x}`, answer: 'Answer now',
 };
 const th = {
   nFree: (n) => `ว่าง ${n}`, nGoing: (n) => `ไป ${n} คน`, whenFree: 'ว่างวันไหนบ้าง', markFree: 'บอกวันว่าง',
@@ -36,7 +37,7 @@ const th = {
   newPlan: 'นัดใหม่', whatDoing: 'จะไปทำอะไรกัน', titleHint: 'กินชาบู', whichDays: 'วันไหนได้บ้าง',
   daysHint: 'แตะทุกวันที่ได้ ถ้ารู้วันแล้วเลือกวันเดียวได้เลย', thisWeekend: 'เสาร์อาทิตย์นี้', nextWeekend: 'เสาร์อาทิตย์หน้า', clear: 'ล้าง',
   time: 'เวลา', timeHint: 'ไม่ใส่ก็ได้', place: 'สถานที่', placeHint: 'ใส่ตอนนี้ หรือค่อยคิดทีหลัง', note: 'รายละเอียด', noteHint: 'เรื่องที่อยากบอกเพื่อน ๆ',
-  askFriends: (n) => `ถามเพื่อน ${n} วันนี้`, makeInvite: 'สร้างคำชวน', pickDay: 'เลือกวันก่อนนะ', addTitle: 'ตั้งชื่อนัดก่อนนะ', tooMany: 'เลือกได้ไม่เกิน 14 วัน', addDays: 'เพิ่มวัน', addDaysHint: 'คำตอบเดิมยังอยู่ ทุกคนตอบวันใหม่เพิ่มได้เลย', addNDays: (n) => `เพิ่ม ${n} วัน`,
+  askFriends: (n) => `ถามเพื่อน ${n} วันนี้`, makeInvite: 'สร้างคำชวน', pickDay: 'เลือกวันก่อนนะ', addTitle: 'ตั้งชื่อนัดก่อนนะ', tooMany: 'เลือกได้ไม่เกิน 14 วัน', addDays: 'เพิ่มวันอื่น', addDaysHint: 'คำตอบเดิมยังอยู่ครบ', addNDays: (n) => `เพิ่ม ${n} วัน`,
   tapFree: 'ว่างวันไหนบ้าง', saved: 'บันทึกแล้ว', seeWho: 'แตะที่วันเพื่อดูว่าใครว่างบ้าง', free: 'ว่าง', best: 'ว่างตรงกันสุด', nobody: 'ยังไม่มีใคร', answered: (n) => `ตอบแล้ว ${n} คน`,
   allFree: 'ว่างทุกวัน', lockDay: 'เลือกวันจริง', lockTitle: 'เอาวันไหนดี', lockBody: 'ปิดโหวตแล้วสร้างคำชวนให้เลย',
   areYouIn: 'ไปด้วยกันไหม', addNote: 'ฝากข้อความถึงเพื่อน ๆ', noteEx: 'เดี๋ยวเอาขนมไป', save: 'บันทึก', addCal: 'เพิ่มลงปฏิทิน', gcal: 'Google Calendar', ics: 'ปฏิทิน Apple หรืออื่น ๆ', map: 'เปิดแผนที่',
@@ -46,6 +47,7 @@ const th = {
   oops: 'มีบางอย่างผิดพลาด ลองอีกครั้งนะ', notFound: 'หานัดนี้ไม่เจอ', closed: 'เพิ่งได้วันแล้ว นี่คือข้อมูลล่าสุด', retry: 'ลองอีกครั้ง',
   whereTo: 'ไปที่ไหนดี', placeEx: 'เสนอสถานที่', add: 'เพิ่ม', usePlace: 'เอาที่นี่', placeOpen: 'ยังไม่ได้เลือกสถานที่', placeLead: (x) => `ที่นำอยู่: ${x}`, placeSet: 'เพิ่งเลือกสถานที่ไปแล้ว', manyPlaces: 'เสนอได้ไม่เกิน 8 ที่', nVotes: (n) => `${n} โหวต`,
   polling: 'กำลังหาวัน', cover: 'ภาพปก', any: 'ไม่ระบุ', prev: 'เดือนก่อน', next: 'เดือนถัดไป', more: 'เพิ่มเติม', pastDay: 'วันนี้ผ่านไปแล้ว',
+  again: 'นัดแบบนี้อีก', pastPlans: 'นัดที่ผ่านมา', noDay: 'ไม่ได้เลือกวัน', nudge: 'สะกิดเพื่อนในแชต', nudgePoll: 'บอกวันว่างหน่อยน้า', nudgeSet: 'ไปกันไหม ตอบหน่อย', nudgeDone: (x) => `ตอบแล้ว: ${x}`, nudgeWait: (x) => `รอ ${x} อยู่นะ`, answer: 'ตอบเลย',
 };
 export const STRINGS = { en, th };
 export function t(lang, key, ...args) {

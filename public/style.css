@@ -45,6 +45,7 @@
 .wm .day{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:20px;background:var(--pale)}
 .wm .day.best{background:var(--mango)}.wm .who{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left}
 .wm .day.best .faces .face{border-color:var(--mango)}.wm .day .faces{margin-top:4px}.wm .day:not(.best) .faces .face{border-color:var(--pale)}
+.wm .adder{width:100%;min-height:64px;background:none!important;border:2px dashed #D9D3C6!important;text-align:left}.wm .adder .d{display:grid;place-items:center;height:40px;border-radius:14px;background:var(--mango)}.wm .adder b,.wm .adder small{display:block;line-height:1.35}.wm .adder>span>b{font-weight:600}.wm .adder small{font-size:14px;color:var(--soft)}
 .wm .d{width:40px;text-align:center;line-height:1.15;flex:none}.wm .d b{display:block;font-size:25px}.wm .d small{font-size:13px;display:block}
 .wm .day em{display:block;font-style:normal;font-weight:700;font-size:13px;line-height:1.3}
 .wm .tally{line-height:1.3}.wm .tally span{font-size:14px}.wm .tally>*{white-space:nowrap;display:inline-block}

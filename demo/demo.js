@@ -22,6 +22,8 @@ async function seed() {
   for (const p of P) await store.saveUser({ id: p.id, name: p.name, picture: null });
   await store.upsertGroup({ token: 'crew', lineId: 'Ccrew', name: 'crew' });
   const th = lang === 'th', [you, mint, beam, ploy] = P;
+  const old = await createApi({ store, liffUrl: LIFF, origin: ORIGIN, now: () => Date.now() - 20 * 864e5 })('POST', '/events', { title: th ? 'คาราโอเกะ' : 'Karaoke', cover: 'karaoke', dates: [addDays(today, -9)], time: '20:00', place: 'Ekkamai', g: 'crew', lang }, you);
+  for (const p of [mint, beam]) await store.setRsvp(old.event.id, p.id, 'going', '');
   const bad = await api('POST', '/events', { title: th ? 'ตีแบด' : 'Badminton', cover: 'sport', dates: [nextDow(3)], time: '19:30', place: 'Ari', g: 'crew', lang }, beam);
   await api('PUT', `/events/${bad.event.id}/rsvp`, { status: 'going', note: th ? 'มีลูกแบดแล้ว' : 'I have shuttles' }, ploy);
   const dates = [nextDow(5), nextDow(6), nextDow(0), nextDow(6, 1)];

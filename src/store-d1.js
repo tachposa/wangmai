@@ -57,13 +57,13 @@ export function d1Store(db) {
       : 'DELETE FROM place_votes WHERE event_id = ? AND name = ? AND user_id = ?', id, name, userId),
     clearRsvps: (id, keepUser) => run('DELETE FROM rsvps WHERE event_id = ? AND user_id <> ?', id, keepUser),
 
-    async listIds({ userId = '', groupToken = '', from }) {
-      return (await all(`SELECT id FROM events WHERE status <> 'cancelled' AND last_date >= ?1 AND (
+    async listIds({ userId = '', groupToken = '', from, before = '' }) { // with before: the latest past plans, newest first
+      return (await all(`SELECT id FROM events WHERE status <> 'cancelled' AND last_date >= ?1 AND (?4 = '' OR last_date < ?4) AND (
           (?2 <> '' AND group_token = ?2)
           OR (?3 <> '' AND (host_id = ?3
             OR id IN (SELECT event_id FROM votes WHERE user_id = ?3)
             OR id IN (SELECT event_id FROM rsvps WHERE user_id = ?3))))
-        ORDER BY COALESCE(date, last_date) LIMIT 20`, from, groupToken, userId)).map((r) => r.id);
+        ORDER BY COALESCE(date, last_date) ${before ? 'DESC LIMIT 5' : 'LIMIT 20'}`, from, groupToken, userId, before)).map((r) => r.id);
     },
     dueReminders: (date) => all(`SELECT e.id, g.line_id FROM events e JOIN chat_groups g ON g.token = e.group_token
       WHERE e.status = 'set' AND e.date = ? AND e.reminded = 0 AND g.active = 1`, date),

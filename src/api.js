@@ -1,6 +1,6 @@
 // All planning rules live here. No Cloudflare or LINE calls, so the preview runs the same code.
 import { today, addDays, isDate, isTime, calRange } from './time.js';
-import { pollCard, inviteCard, cancelledMessage } from './cards.js';
+import { nudgeCard, pollCard, inviteCard, cancelledMessage } from './cards.js';
 import { COVERS } from '../public/covers.js';
 
 export class ApiError extends Error {
@@ -52,7 +52,7 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
   const load = async (id) => (await store.loadEvent(id)) ?? fail(404, 'not_found');
   const result = async (id, user) => {
     const view = buildView(await load(id), user.id);
-    return { event: view, card: cardFor(view, liffUrl), me: user.id };
+    return { event: view, card: cardFor(view, liffUrl), me: user.id, ...(view.isHost && view.status !== 'cancelled' ? { nudge: nudgeCard(view, liffUrl) } : {}) };
   };
   const asHost = async (id, user) => {
     const r = await load(id);
@@ -69,8 +69,9 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
 
     if (method === 'GET' && route === '/events') {
       const groupToken = new URLSearchParams(query).get('g') ?? '';
-      const ids = await store.listIds({ userId: user.id, groupToken, from: t0 });
-      return { events: await Promise.all(ids.map(async (i) => buildView(await load(i), user.id))) };
+      const list = async (range) => Promise.all((await store.listIds({ userId: user.id, groupToken, ...range })).map(async (i) => buildView(await load(i), user.id)));
+      const [events, past] = await Promise.all([list({ from: t0 }), list({ from: addDays(t0, -180), before: t0 })]);
+      return { events, past };
     }
 
     if (method === 'POST' && route === '/events') {
@@ -78,7 +79,9 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
       const dates = [...new Set(Array.isArray(body.dates) ? body.dates : [])].sort();
       if (!dates.length || dates.length > MAX_DATES) fail(400, 'need_dates');
       if (!dates.every((d) => isDate(d) && d >= t0 && d <= addDays(t0, 400))) fail(400, 'bad_date');
-      const group = body.g ? await store.group(String(body.g)) : null;
+      // A plan made again belongs to the same group as the first one.
+      const token = body.g || (body.from && (await store.loadEvent(String(body.from)))?.event.group_token);
+      const group = token ? await store.group(String(token)) : null;
       const set = dates.length === 1;
       const e = {
         id: newId(), group_token: group?.token ?? null, host_id: user.id, title,

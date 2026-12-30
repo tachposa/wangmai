@@ -126,6 +126,27 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     await assert.rejects(put('Ari', true, B), code('place_set'));
   });
 
+  test(`${name}: past plans can be planned again and the host can nudge`, async () => {
+    const { store, api } = await setup();
+    const old = createApi({ store, liffUrl, origin: 'https://x.dev', now: () => NOW - 30 * 864e5 });
+    const { event: { id } } = await old('POST', '/events', { ...plan, dates: ['2026-12-20'] }, A);
+    const newer = await old('POST', '/events', { ...plan, dates: ['2026-12-25'] }, A);
+    await store.setRsvp(id, 'B', 'going', '');
+    assert.deepEqual((await api('GET', '/events', null, A)).past.map((e) => e.id), [newer.event.id, id]);
+    let r = await api('GET', '/events', null, B);
+    assert.deepEqual([r.events.length, r.past.map((e) => e.id)], [0, [id]]);
+    assert.deepEqual((await api('GET', '/events', null, C)).past, []);
+    r = await api('POST', '/events', { title: 'Again', dates: ['2027-01-08', '2027-01-09'], from: id }, B);
+    assert.equal((await store.loadEvent(r.event.id)).event.group_token, 'tok');
+    assert.equal(r.event.host.id, 'B');
+    const asked = r.event.id;
+    assert.equal((await api('PUT', `/events/${asked}/votes`, { votes: { '2027-01-08': 'yes' } }, C)).nudge, undefined, 'only the host nudges');
+    assert.match(JSON.stringify((await api('GET', `/events/${asked}`, null, B)).nudge), /Answered: B-name, C-name/);
+    r = await api('POST', `/events/${asked}/pick`, { date: '2027-01-08' }, B);
+    assert.match(JSON.stringify(r.nudge), /Waiting for C-name/);
+    assert.equal((await api('POST', `/events/${asked}/cancel`, null, B)).nudge, undefined);
+  });
+
   test(`${name}: bot speaks only when asked`, async () => {
     const { store, api } = await setup();
     const say = (text, extra = {}) => replyTo({ type: 'message', source: { groupId: 'C1', userId: 'A' }, message: { type: 'text', text, ...extra } }, { store, liffUrl, now });

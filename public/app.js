@@ -7,7 +7,7 @@ const I = (d, w = 2.4) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke
 const ICON = {
   yes: I('<path d="M5 12.5 10 17.5 19.5 7"/>', 3), maybe: I('<path d="M4 13.5q4-6 8-1.5t8-1.5"/>', 3), no: I('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', 3),
   back: I('<path d="M14.5 5 7.5 12l7 7"/>'), next: I('<path d="M9.5 5l7 7-7 7"/>'), close: I('<path d="M6 6l12 12M18 6 6 18"/>'),
-  share: I('<path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"/>'), more: I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>', 3.6),
+  share: I('<path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"/>'), bell: I('<path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5zM10.3 20h3.4"/>'), more: I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>', 3.6),
   pin: I('<path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>'),
   clock: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>'), note: I('<path d="M5 6h14M5 12h14M5 18h8"/>'), cal: I('<rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/>'),
   plus: I('<path d="M12 5v14M5 12h14"/>', 3),
@@ -28,7 +28,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
   const L = lang === 'th' ? 'th' : 'en';
   const t = (k, ...a) => tr(L, k, ...a);
   const groupToken = params.get('g') || '';
-  let view = null, plans = [], draft = null, noteOpen = false, closed = false;
+  let view = null, plans = [], past = [], draft = null, noteOpen = false, closed = false;
   root.classList.add('wm');
   root.lang = L;
   const $ = (s) => root.querySelector(s);
@@ -63,20 +63,21 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
 
   // ---------- home
   function drawHome() {
-    const row = (e) => {
+    const row = (e, gone) => {
       const d = e.date ?? e.options.find((o) => o.best)?.date ?? e.options[0]?.date;
       const going = e.guests.filter((g) => g.status === 'going');
       return `<li><button class="plan" data-act="open" data-id="${e.id}"><span class="thumb">${coverSvg(e.cover)}</span><span class="grow"><b>${esc(e.title)}</b>
-        <small>${e.status === 'set' ? [fmtDate(d, L), fmtTime(e.time, L)].filter(Boolean).join(' · ') : t('polling')}</small></span>${faces(e.status === 'set' ? going : [...new Map(e.options.flatMap((o) => [...o.yes, ...o.maybe, ...o.no]).map((p) => [p.id, p])).values()], 3)}</button></li>`;
+        <small>${e.status === 'set' ? [fmtDate(d, L), fmtTime(e.time, L)].filter(Boolean).join(' · ') : t(gone ? 'noDay' : 'polling')}</small></span>${faces(e.status === 'set' ? going : [...new Map(e.options.flatMap((o) => [...o.yes, ...o.maybe, ...o.no]).map((p) => [p.id, p])).values()], 3)}</button></li>`;
     };
     page(`<div class="top"><h1>${t('myPlans')}</h1>${iconBtn('close', 'close', t('close'))}</div>
-      ${plans.length ? `<ul class="plans">${plans.map(row).join('')}</ul>`
-      : `<div class="empty"><div class="art">${coverSvg('hotpot')}</div><h2>${t('emptyTitle')}</h2><p>${t('emptyBody')}</p></div>`}`,
+      ${plans.length ? `<ul class="plans">${plans.map((e) => row(e)).join('')}</ul>` : past.length ? `<p class="hint">${t('emptyTitle')}</p>`
+      : `<div class="empty"><div class="art">${coverSvg('hotpot')}</div><h2>${t('emptyTitle')}</h2><p>${t('emptyBody')}</p></div>`}
+      ${past.length ? `<h2>${t('pastPlans')}</h2><ul class="plans">${past.map((e) => row(e, true)).join('')}</ul>` : ''}`,
     `<button class="cta" data-act="new">${ICON.plus}${t('newPlan')}</button>`);
   }
   async function goHome() {
     view = null;
-    plans = (await api('GET', `/events${groupToken ? `?g=${encodeURIComponent(groupToken)}` : ''}`)).events;
+    ({ events: plans, past = [] } = await api('GET', `/events${groupToken ? `?g=${encodeURIComponent(groupToken)}` : ''}`));
     drawHome();
   }
 
@@ -120,6 +121,13 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     draft = { title: (params.get('t') || '').slice(0, 60), cover: 'hotpot', dates: new Set(), month: today.slice(0, 7), time: '', place: '', note: '' };
     drawCreate();
   }
+  // Same plan, new days. Anyone in the plan can start it, and they become the host.
+  function startAgain() {
+    const { id, title, cover, time, place } = view;
+    view = null;
+    draft = { from: id, title, cover, time, place, note: '', dates: new Set(), month: today.slice(0, 7) };
+    drawCreate();
+  }
   // Days already offered stay as they are; only new ones can be picked here.
   function startAddDays() {
     const old = view.options.map((o) => o.date);
@@ -144,6 +152,9 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     ].join('');
     return rows && `<ul class="facts">${rows}</ul>`;
   };
+  const isPast = (v) => (v.date ?? v.options.at(-1).date) < today;
+  const again = () => `<button class="cta" data-act="again">${t('again')}</button>`;
+  const nudge = (v) => (v.isHost && !isPast(v) ? `<button class="wide" data-act="nudge">${ICON.bell}${t('nudge')}</button>` : '');
   const by = (v) => `<p class="by">${face(v.host)}${esc(t('hostedBy', v.host.name))}</p>`;
 
   // Shown until the host settles on a place. Rows use their position as id, because names can hold any character.
@@ -166,25 +177,25 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     if (v.status === 'polling') {
       body = `<h1>${esc(v.title)}</h1>${by(v)}${facts(v)}
         <div class="row"><h2>${t('tapFree')}</h2><button class="small" data-act="all">${t('allFree')}</button></div>
-        <ul class="days">${v.options.map(pollRow).join('')}</ul>
-        ${v.isHost && v.options.length < 14 ? `<button class="link" data-act="moreDays">${t('addDays')}</button>` : ''}
+        <ul class="days">${v.options.map(pollRow).join('')}${v.isHost && v.options.length < 14 ? `<li><button class="day adder" data-act="moreDays"><span class="d">${ICON.plus}</span><span><b>${t('addDays')}</b><small>${t('addDaysHint')}</small></span></button></li>` : ''}</ul>
         <p class="legend"><span class="yes">${ICON.yes}${t('free')}</span><span class="maybe">${ICON.maybe}${t('maybe')}</span><span class="no">${ICON.no}${t('cant')}</span></p>
-        <p class="hint">${t('answered', v.voters)}. ${t('seeWho')}</p>${where(v)}`;
-      foot = v.isHost ? `<button class="cta" data-act="lock">${t('lockDay')}</button>` : Object.keys(v.myVotes).length ? `<button class="cta" data-act="close">${t('done')}</button>` : '';
+        <p class="hint">${t('answered', v.voters)}. ${t('seeWho')}</p>${nudge(v)}${where(v)}`;
+      foot = isPast(v) ? again() : v.isHost ? `<button class="cta" data-act="lock">${t('lockDay')}</button>` : Object.keys(v.myVotes).length ? `<button class="cta" data-act="close">${t('done')}</button>` : '';
     } else {
-      const me = v.guests.find((g) => g.isMe), off = v.status === 'cancelled';
+      const me = v.guests.find((g) => g.isMe), off = v.status === 'cancelled' || isPast(v);
       const rb = (s, icon, label) => `<button class="${icon}" data-act="rsvp" data-v="${s}" aria-pressed="${me?.status === s}">${ICON[icon]}${label}</button>`;
       const list = (s, label) => { const g = v.guests.filter((x) => x.status === s); return g.length ? `<h3>${label} <i>${g.length}</i></h3><ul class="people">${g.map((p) => `<li>${face(p)}<span class="grow"><b>${esc(p.name)}${p.isMe ? ` <small>${t('you')}</small>` : ''}</b>${p.note ? `<q>${esc(p.note)}</q>` : ''}</span></li>`).join('')}</ul>` : ''; };
-      body = `${off ? `<p class="off">${t('cancelled')}</p>` : ''}<h1>${esc(v.title)}</h1>
+      body = `${v.status === 'cancelled' ? `<p class="off">${t('cancelled')}</p>` : ''}<h1>${esc(v.title)}</h1>
         ${v.date ? `<p class="when">${[fmtDay(v.date, L), fmtTime(v.time, L)].filter(Boolean).join(' · ')}</p>` : ''}${by(v)}${facts(v)}
         ${off ? '' : `<h2>${t('areYouIn')}</h2><div class="rsvp">${rb('going', 'yes', t('going'))}${rb('maybe', 'maybe', t('maybe'))}${rb('no', 'no', t('cant'))}</div>
         ${me ? (noteOpen ? `<form class="say" data-form="note"><input id="wm-say" maxlength="80" aria-label="${t('addNote')}" placeholder="${t('noteEx')}" value="${esc(me.note)}"><button>${t('save')}</button></form>`
           : `<button class="link" data-act="say">${esc(me.note) || t('addNote')}</button>`) : ''}
         ${me && me.status !== 'no' ? `<button class="wide" data-act="cal">${ICON.cal}${t('addCal')}</button>` : ''}${where(v)}`}
         <div class="guests">${list('going', t('going'))}${list('maybe', t('maybe'))}${list('no', t('cant'))}
-        ${v.waiting.length && !off ? `<h3>${t('waiting')} <i>${v.waiting.length}</i></h3><div class="wait">${faces(v.waiting, 8)}</div>` : ''}</div>`;
+        ${v.waiting.length && !off ? `<h3>${t('waiting')} <i>${v.waiting.length}</i></h3><div class="wait">${faces(v.waiting, 8)}</div>` : ''}</div>${off ? '' : nudge(v)}`;
+      if (off) foot = again();
     }
-    page(`${hero(v, plans.length > 0 || v.fresh)}<main>${body}</main>`, foot);
+    page(`${hero(v, plans.length + past.length > 0 || v.fresh)}<main>${body}</main>`, foot);
     $('.scroll').scrollTop = keep;
     if ($('#wm-spot')) { $('#wm-spot').value = typed; if (typing) $('#wm-spot').focus({ preventScroll: true }); }
     if (sel) $(sel)?.focus({ preventScroll: true });
@@ -200,9 +211,9 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
   }
   async function openEvent(id) { take(await api('GET', `/events/${encodeURIComponent(id)}`)); noteOpen = false; root.innerHTML = ''; drawEvent(); }
 
-  async function postCard(quiet) {
+  async function postCard(quiet, msg = card) {
     try {
-      const how = await chat.post(card);
+      const how = await chat.post(msg);
       if (how === 'sent') toast(t('sent'));
       else if (how === 'shared') toast(t('shared'));
       else if (how === 'none' && !quiet) toast(t('shareFail'));
@@ -275,6 +286,14 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
       root.innerHTML = '';
       drawEvent();
       await postCard();
+    },
+    again: startAgain,
+    async nudge() {
+      await queue;
+      const r = await api('GET', `/events/${view.id}`); // the names on the card should be the latest
+      take(r);
+      drawEvent();
+      if (r.nudge) await postCard(false, r.nudge);
     },
     moreDays: startAddDays,
     async addDays() {
