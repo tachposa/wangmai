@@ -153,6 +153,8 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     for (const s of ['hello', 'plan b is better', 'the events were fun', 'พรุ่งนี้ว่างไหม']) assert.equal(await say(s), null, s);
     assert.match(JSON.stringify(await say('plan')), /g=tok/);
     assert.match(JSON.stringify(await say('ว่างไหม')), /เริ่มนัดเลย/);
+    for (const s of ['ว่างไหม?', '#WANGMAI ว่างไหม?', '#wangmai ว่างไหม', 'Plan?']) assert.match(JSON.stringify(await say(s)), /g=tok/, s);
+    for (const s of ['#wangmai', '#wangmai สนุกมาก', '?', 'พรุ่งนี้ว่างไหม?']) assert.equal(await say(s), null, s);
     assert.match(JSON.stringify(await say('/plan Ski & snow')), /t=Ski\+%26\+snow/);
     assert.match(JSON.stringify(await say('@Wangmai events', { mention: { mentionees: [{ index: 0, length: 8, isSelf: true }] } })), /Nothing planned/);
     const tag = { mention: { mentionees: [{ index: 0, length: 9, isSelf: true }] } };

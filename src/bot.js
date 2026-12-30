@@ -36,7 +36,8 @@ export async function replyTo(ev, { store, liffUrl, now = Date.now, groupName = 
     if (!ids.length) return [{ type: 'text', text: t(L, 'nothingYet') }];
     return [listCard(L, await Promise.all(ids.slice(0, 10).map(async (i) => buildView(await store.loadEvent(i)))), liffUrl)];
   }
-  const m = said.match(PLAN);
+  // The posts say "#WANGMAI ว่างไหม?", so a leading #wangmai and a trailing "?" are fine too.
+  const m = said.replace(/^#wangmai\s*/i, '').replace(/\s*[?？]+$/, '').match(PLAN);
   if (m || tagged || !lineId) {
     const g = await joinGroup();
     // "@Wangmai? dinner friday" starts a plan with that title. In a one-to-one chat, other words just get the card.
