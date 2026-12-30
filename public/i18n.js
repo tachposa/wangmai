@@ -5,7 +5,7 @@ const en = {
   moreDays: (n) => `+${n} more ${n === 1 ? 'day' : 'days'}`, going: 'Going', maybe: 'Maybe', cant: "Can't", hostedBy: (n) => `Hosted by ${n}`,
   altPoll: (x) => `${x}: when are you free?`, altInvite: (x, d) => `You're invited: ${x}, ${d}`,
   cancelledMsg: (x) => `${x} is called off. Another time!`, reminder: (x, tm) => `Tomorrow${tm ? ` at ${tm}` : ''}: ${x}. Still in?`,
-  welcomeTitle: "Hi, I'm Wangmai", welcomeBody: 'I help you find a day everyone is free. Type "plan" to start and "events" to see what\'s coming up. I stay quiet the rest of the time.',
+  welcomeTitle: 'Hi!', welcomeBody: 'Type "plan" and I\'ll help find a day everyone is free.', welcomeGo: 'Plan',
   startTitle: 'What are we doing?', startBody: 'Pick a few days and everyone marks when they are free.', planSomething: 'Plan something',
   comingUp: 'Coming up', nothingYet: 'Nothing planned yet. Type "plan" to start something.',
   // app
@@ -29,7 +29,7 @@ const th = {
   moreDays: (n) => `อีก ${n} วัน`, going: 'ไป', maybe: 'อาจจะ', cant: 'ไม่ไป', hostedBy: (n) => `ชวนโดย ${n}`,
   altPoll: (x) => `${x}: ว่างวันไหนบ้าง`, altInvite: (x, d) => `ชวนไป ${x} ${d}`,
   cancelledMsg: (x) => `ยกเลิก ${x} แล้วนะ ไว้นัดกันใหม่`, reminder: (x, tm) => `พรุ่งนี้${tm ? ` ${tm} น.` : ''} มีนัด ${x} ยังไปกันอยู่ไหม`,
-  welcomeTitle: 'สวัสดี เราชื่อว่างไหม', welcomeBody: 'เราช่วยหาวันที่ทุกคนว่างตรงกัน พิมพ์ "นัด" เพื่อเริ่ม หรือ "ดูนัด" เพื่อดูนัดที่จะถึง นอกนั้นเราจะเงียบ ๆ',
+  welcomeTitle: 'หวัดดี', welcomeBody: 'พิมพ์ "นัด" แล้วเราจะช่วยหาวันที่ทุกคนว่างตรงกัน', welcomeGo: 'นัดเลย',
   startTitle: 'ไปทำอะไรกันดี', startBody: 'เลือกวันไว้สักสองสามวัน แล้วให้เพื่อนบอกว่าว่างวันไหน', planSomething: 'เริ่มนัดเลย',
   comingUp: 'นัดที่จะถึง', nothingYet: 'ยังไม่มีนัดเลย พิมพ์ "นัด" เพื่อเริ่มได้',
   myPlans: 'นัดของคุณ', emptyTitle: 'ยังไม่มีนัดเลย', emptyBody: 'เลือกวันไว้สักสองสามวัน แชร์ให้เพื่อน แล้วดูว่าว่างตรงกันวันไหน',

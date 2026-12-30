@@ -56,17 +56,22 @@ export const inviteCard = (v, liffUrl) => flex(t(v.lang, 'altInvite', v.title, f
 export const cancelledMessage = (v) => ({ type: 'text', text: t(v.lang, 'cancelledMsg', v.title) });
 export const reminderMessages = (v, liffUrl) => [{ type: 'text', text: t(v.lang, 'reminder', v.title, fmtTime(v.time, v.lang)) }, inviteCard(v, liffUrl)];
 
-export function startCard(L, liffUrl, groupToken, { title = '', welcome = false } = {}) {
-  const q = new URLSearchParams({ new: '1', ...(groupToken ? { g: groupToken } : {}), ...(title ? { t: title } : {}) });
-  return flex(t(L, welcome ? 'welcomeTitle' : 'startTitle'), {
-    type: 'bubble', size: 'kilo',
-    body: box('vertical', [
-      txt(t(L, welcome ? 'welcomeTitle' : 'startTitle'), { size: 'lg', weight: 'bold', wrap: true }),
-      txt(t(L, welcome ? 'welcomeBody' : 'startBody'), { wrap: true, margin: 'sm', color: GREY }),
-      button(t(L, 'planSomething'), `${liffUrl}?${q}`, MANGO, { margin: 'xl' }),
-    ], { paddingAll: '18px', backgroundColor: '#FFFFFF' }),
-  });
-}
+const smallCard = (alt, contents) => flex(alt, { type: 'bubble', size: 'kilo', body: box('vertical', contents, { paddingAll: '18px', backgroundColor: '#FFFFFF' }) });
+const newPlanUrl = (liffUrl, groupToken, title) => `${liffUrl}?${new URLSearchParams({ new: '1', ...(groupToken ? { g: groupToken } : {}), ...(title ? { t: title } : {}) })}`;
+
+export const startCard = (L, liffUrl, groupToken, { title = '' } = {}) => smallCard(t(L, 'startTitle'), [
+  txt(t(L, 'startTitle'), { size: 'lg', weight: 'bold', wrap: true }),
+  txt(t(L, 'startBody'), { wrap: true, margin: 'sm', color: GREY }),
+  button(t(L, 'planSomething'), newPlanUrl(liffUrl, groupToken, title), MANGO, { margin: 'xl' }),
+]);
+
+/** One hello for everyone, in both languages, because the bot can't know which one a new group speaks. */
+export const welcomeCard = (liffUrl, groupToken) => smallCard(`${t('en', 'welcomeTitle')} ${t('th', 'welcomeTitle')}`, [
+  txt(`${t('en', 'welcomeTitle')} ${t('th', 'welcomeTitle')}`, { size: 'lg', weight: 'bold', wrap: true }),
+  txt(t('en', 'welcomeBody'), { wrap: true, margin: 'sm', color: GREY }),
+  txt(t('th', 'welcomeBody'), { wrap: true, margin: 'sm', color: GREY }),
+  button(`${t('en', 'welcomeGo')} · ${t('th', 'welcomeGo')}`, newPlanUrl(liffUrl, groupToken), MANGO, { margin: 'xl' }),
+]);
 
 export function listCard(L, views, liffUrl) {
   return flex(t(L, 'comingUp'), { type: 'carousel', contents: views.slice(0, 10).map((v) => (v.status === 'set' ? inviteBubble : pollBubble)(v, liffUrl)) });

@@ -124,7 +124,10 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     assert.equal((await say('events'))[0].contents.type, 'carousel');
     const other = await replyTo({ type: 'message', source: { groupId: 'C2', userId: 'A' }, message: { type: 'text', text: 'events' } }, { store, liffUrl, now });
     assert.equal(other[0].type, 'text', 'another group must not see this group\'s plans');
-    assert.equal((await replyTo({ type: 'join', source: { groupId: 'C3' } }, { store, liffUrl, now })).length, 2);
+    const hello = await replyTo({ type: 'join', source: { groupId: 'C3' } }, { store, liffUrl, now });
+    assert.equal(hello.length, 1);
+    assert.match(JSON.stringify(hello), /plan.*นัด.*[?&]g=/);
+    assert.equal((await replyTo({ type: 'follow', source: { userId: 'A' } }, { store, liffUrl, now })).length, 1);
   });
 }
 

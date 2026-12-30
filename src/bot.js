@@ -1,7 +1,7 @@
 // Decides what the bot says. It stays silent unless someone uses one of its words or tags it.
 import { today } from './time.js';
 import { buildView, newId } from './api.js';
-import { startCard, listCard } from './cards.js';
+import { startCard, welcomeCard, listCard } from './cards.js';
 import { t } from '../public/i18n.js';
 
 const PLAN = /^(?:\/?plan|\/plan\s+(.{1,60})|\/?นัด|\/?นัดกัน|ว่างไหม|ว่างมั้ย|\/นัด\s+(.{1,60}))$/i;
@@ -18,10 +18,10 @@ export async function replyTo(ev, { store, liffUrl, now = Date.now, groupName = 
 
   if (ev.type === 'join') {
     const g = await store.upsertGroup({ token: newId(), lineId, name: await groupName(lineId) });
-    return [startCard('en', liffUrl, g.token, { welcome: true }), startCard('th', liffUrl, g.token, { welcome: true })];
+    return [welcomeCard(liffUrl, g.token)];
   }
   if (ev.type === 'leave') { await store.leaveGroup(lineId); return null; }
-  if (ev.type === 'follow') return [startCard('en', liffUrl, null, { welcome: true }), startCard('th', liffUrl, null, { welcome: true })];
+  if (ev.type === 'follow') return [welcomeCard(liffUrl)];
   if (ev.type !== 'message' || ev.message?.type !== 'text') return null;
 
   const tagged = ev.message.mention?.mentionees?.some((m) => m.isSelf);
