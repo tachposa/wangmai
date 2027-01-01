@@ -65,6 +65,18 @@ export function d1Store(db) {
             OR id IN (SELECT event_id FROM rsvps WHERE user_id = ?3))))
         ORDER BY COALESCE(date, last_date) ${before ? 'DESC LIMIT 5' : 'LIMIT 20'}`, from, groupToken, userId, before)).map((r) => r.id);
     },
+    /** Everything coming up for one person, in one query: plans they are part of, and open ones in groups where they have joined a plan before. */
+    upcoming: (userId, from) => all(`WITH mine AS (SELECT id FROM events WHERE host_id = ?1
+          UNION SELECT event_id FROM votes WHERE user_id = ?1 UNION SELECT event_id FROM rsvps WHERE user_id = ?1)
+      SELECT e.id, e.title, e.status, e.date, e.time, g.line_id, g.active, g.name AS group_name,
+        e.id IN (SELECT id FROM mine) AS joined, e.host_id = ?1 AS hosting,
+        EXISTS (SELECT 1 FROM votes v WHERE v.event_id = e.id AND v.user_id = ?1) AS voted,
+        (SELECT r.status FROM rsvps r WHERE r.event_id = e.id AND r.user_id = ?1) AS rsvp,
+        (SELECT COUNT(DISTINCT v.user_id) FROM votes v WHERE v.event_id = e.id) AS voters
+      FROM events e LEFT JOIN chat_groups g ON g.token = e.group_token
+      WHERE e.status <> 'cancelled' AND e.last_date >= ?2 AND (e.id IN (SELECT id FROM mine)
+        OR e.group_token IN (SELECT group_token FROM events WHERE id IN (SELECT id FROM mine) AND group_token IS NOT NULL))
+      ORDER BY COALESCE(e.date, e.last_date), e.created_at LIMIT 30`, userId, from),
     dueReminders: (date) => all(`SELECT e.id, g.line_id FROM events e JOIN chat_groups g ON g.token = e.group_token
       WHERE e.status = 'set' AND e.date = ? AND e.reminded = 0 AND g.active = 1`, date),
   };

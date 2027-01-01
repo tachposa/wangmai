@@ -45,6 +45,20 @@ export function memStore() {
         .sort((a, b) => (a.event.date ?? a.event.last_date).localeCompare(b.event.date ?? b.event.last_date) * (before ? -1 : 1))
         .slice(0, before ? 5 : 20).map((r) => r.event.id);
     },
+    async upcoming(userId, from) {
+      const all = [...events.values()], voted = (r) => [...r.votes.keys()].some((k) => k.startsWith(userId + '|'));
+      const joined = (r) => r.event.host_id === userId || r.rsvps.has(userId) || voted(r);
+      const tokens = new Set(all.filter(joined).map((r) => r.event.group_token).filter(Boolean));
+      return all.filter((r) => r.event.status !== 'cancelled' && r.event.last_date >= from && (joined(r) || tokens.has(r.event.group_token)))
+        .sort((a, b) => (a.event.date ?? a.event.last_date).localeCompare(b.event.date ?? b.event.last_date) || a.event.created_at - b.event.created_at)
+        .slice(0, 30).map((r) => {
+          const g = [...groups.values()].find((x) => x.token === r.event.group_token);
+          const { id, title, status, date, time } = r.event;
+          return { id, title, status, date, time, line_id: g?.line_id ?? null, active: g?.active ?? null, group_name: g?.name ?? null,
+            joined: +joined(r), hosting: +(r.event.host_id === userId), voted: +voted(r), rsvp: r.rsvps.get(userId)?.status ?? null,
+            voters: new Set([...r.votes.keys()].map((k) => k.split('|')[0])).size };
+        });
+    },
     async dueReminders(date) {
       const byToken = new Map([...groups.values()].map((g) => [g.token, g]));
       return [...events.values()].map((r) => r.event)

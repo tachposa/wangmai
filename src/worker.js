@@ -72,10 +72,11 @@ async function webhook(request, env, ctx, store) {
   if (!(await matches(env.LINE_CHANNEL_SECRET, raw, request.headers.get('x-line-signature') ?? ''))) return json({ error: 'signature' }, 401);
   // The name is only nice to have, so a failed lookup must not stop the reply.
   const groupName = async (id) => (id.startsWith('C') ? (await line(env, `group/${id}/summary`).catch(() => null))?.groupName ?? null : null);
+  const isMember = async (id, user) => !!(await line(env, `${id.startsWith('C') ? 'group' : 'room'}/${id}/member/${user}`).catch(() => null));
   ctx.waitUntil(Promise.all((JSON.parse(raw).events ?? []).map(async (ev) => {
     if (ev.mode === 'standby') return;
     try {
-      const messages = await replyTo(ev, { store, liffUrl: liffUrl(env), groupName });
+      const messages = await replyTo(ev, { store, liffUrl: liffUrl(env), groupName, isMember });
       if (messages && ev.replyToken) await line(env, 'message/reply', { replyToken: ev.replyToken, messages });
     } catch (err) { console.error('webhook', ev.type, err); }
   })));

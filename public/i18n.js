@@ -8,6 +8,7 @@ const en = {
   welcomeTitle: 'Hi!', welcomeBody: 'Type "plan" and I\'ll help find a day everyone is free.', welcomeGo: 'Plan',
   startTitle: 'What are we doing?', startBody: 'Pick a few days and everyone marks when they are free.', planSomething: 'Plan something',
   comingUp: 'Coming up', nothingYet: 'Nothing planned yet. Type "plan" to start something.',
+  lockedIn: 'Locked in', morePlans: (n) => `+${n} more`, openApp: 'Open Wangmai', sayPlans: 'my plans',
   // app
   myPlans: 'Your plans', emptyTitle: 'Nothing planned yet', emptyBody: 'Pick a few days, share it, and see when everyone is free.',
   newPlan: 'New plan', whatDoing: 'What are you planning?', titleHint: 'Hotpot night', whichDays: 'Which days could work?',
@@ -33,6 +34,7 @@ const th = {
   welcomeTitle: 'หวัดดี', welcomeBody: 'พิมพ์ "นัด" แล้วเราจะช่วยหาวันที่ทุกคนว่างตรงกัน', welcomeGo: 'นัดเลย',
   startTitle: 'ไปทำอะไรกันดี', startBody: 'เลือกวันไว้สักสองสามวัน แล้วให้เพื่อนบอกว่าว่างวันไหน', planSomething: 'เริ่มนัดเลย',
   comingUp: 'นัดที่จะถึง', nothingYet: 'ยังไม่มีนัดเลย พิมพ์ "นัด" เพื่อเริ่มได้',
+  lockedIn: 'ได้วันแล้ว', morePlans: (n) => `อีก ${n} นัด`, openApp: 'เปิด Wangmai', sayPlans: 'ดูนัด',
   myPlans: 'นัดของคุณ', emptyTitle: 'ยังไม่มีนัดเลย', emptyBody: 'เลือกวันไว้สักสองสามวัน แชร์ให้เพื่อน แล้วดูว่าว่างตรงกันวันไหน',
   newPlan: 'นัดใหม่', whatDoing: 'จะไปทำอะไรกัน', titleHint: 'กินชาบู', whichDays: 'วันไหนได้บ้าง',
   daysHint: 'แตะทุกวันที่ได้ ถ้ารู้วันแล้วเลือกวันเดียวได้เลย', thisWeekend: 'เสาร์อาทิตย์นี้', nextWeekend: 'เสาร์อาทิตย์หน้า', clear: 'ล้าง',

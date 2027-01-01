@@ -5,9 +5,10 @@ const MANGO = '#FFC72C', INK = '#22201C', GREY = '#77726A', PALE = '#F4F1EA', LE
 const link = (label, uri) => ({ type: 'uri', label: label.slice(0, 20), uri });
 const txt = (text, o = {}) => ({ type: 'text', text: text || ' ', color: INK, size: 'sm', ...o });
 const box = (layout, contents, o = {}) => ({ type: 'box', layout, contents, ...o });
+const say = (label, text) => ({ type: 'message', label: label.slice(0, 20), text });
 const button = (label, uri, fill = MANGO, o = {}) =>
   box('vertical', [txt(label, { weight: 'bold', align: 'center' })], {
-    backgroundColor: fill, cornerRadius: '14px', paddingTop: '13px', paddingBottom: '13px', paddingStart: '6px', paddingEnd: '6px', action: link(label, uri), ...o });
+    backgroundColor: fill, cornerRadius: '14px', paddingTop: '13px', paddingBottom: '13px', paddingStart: '6px', paddingEnd: '6px', action: uri ? link(label, uri) : undefined, ...o });
 const hero = (v, uri) => (v.origin.startsWith('https://') ? {
   hero: { type: 'image', url: `${v.origin}/covers/${v.cover}.png`, size: 'full', aspectRatio: '2:1', aspectMode: 'cover', action: link(v.title, uri) } } : {});
 const bubble = (v, uri, contents) => ({
@@ -59,10 +60,14 @@ export const reminderMessages = (v, liffUrl) => [{ type: 'text', text: t(v.lang,
 const smallCard = (alt, contents) => flex(alt, { type: 'bubble', size: 'kilo', body: box('vertical', contents, { paddingAll: '18px', backgroundColor: '#FFFFFF' }) });
 const newPlanUrl = (liffUrl, groupToken, title) => `${liffUrl}?${new URLSearchParams({ new: '1', ...(groupToken ? { g: groupToken } : {}), ...(title ? { t: title } : {}) })}`;
 
+// Only in one-to-one chats, where the bot can answer with someone's own plans.
+const checkPlans = (L) => button(t(L, 'myPlans'), null, PALE, { margin: 'sm', action: say(t(L, 'myPlans'), t(L, 'sayPlans')) });
+
 export const startCard = (L, liffUrl, groupToken, { title = '' } = {}) => smallCard(t(L, 'startTitle'), [
   txt(t(L, 'startTitle'), { size: 'lg', weight: 'bold', wrap: true }),
   txt(t(L, 'startBody'), { wrap: true, margin: 'sm', color: GREY }),
   button(t(L, 'planSomething'), newPlanUrl(liffUrl, groupToken, title), MANGO, { margin: 'xl' }),
+  ...(groupToken ? [] : [checkPlans(L)]),
 ]);
 
 /** A free reminder the host posts in the chat. LINE doesn't tell us who is in the group, so an open poll names who has answered. */
@@ -85,8 +90,34 @@ export const welcomeCard = (liffUrl, groupToken) => smallCard(`${t('en', 'welcom
   txt(t('en', 'welcomeBody'), { wrap: true, margin: 'sm', color: GREY }),
   txt(t('th', 'welcomeBody'), { wrap: true, margin: 'sm', color: GREY }),
   button(`${t('en', 'welcomeGo')} · ${t('th', 'welcomeGo')}`, newPlanUrl(liffUrl, groupToken), MANGO, { margin: 'xl' }),
+  ...(groupToken ? [] : [checkPlans('th')]),
 ]);
 
 export function listCard(L, views, liffUrl) {
   return flex(t(L, 'comingUp'), { type: 'carousel', contents: views.slice(0, 10).map((v) => (v.status === 'set' ? inviteBubble : pollBubble)(v, liffUrl)) });
+}
+
+/** One person's plans: days still being picked first, because those may need an answer. */
+export function myPlansCard(L, plans, liffUrl) {
+  const shown = plans.slice(0, 10), more = plans.length - shown.length;
+  const row = (p) => {
+    const todo = p.status === 'set' ? !p.rsvp : !p.voted;
+    const state = p.status === 'set' ? t(L, todo ? 'answer' : p.rsvp) : t(L, todo ? 'nudgePoll' : 'answered', p.voters);
+    const when = p.status === 'set' ? [fmtDate(p.date, L), fmtTime(p.time, L)].filter(Boolean).join(' · ') : '';
+    return box('vertical', [
+      ...(when ? [txt(when, { size: 'xs', weight: 'bold', color: LEAF })] : []),
+      txt(p.title, { size: 'md', weight: 'bold' }),
+      txt([state, p.group_name].filter(Boolean).join(' · '), { size: 'xs', color: todo ? INK : GREY, weight: todo ? 'bold' : 'regular' }),
+    ], { backgroundColor: todo ? '#FFF3D1' : PALE, cornerRadius: '12px', paddingAll: '12px', spacing: 'xs', action: link(p.title, eventUrl(liffUrl, p)) });
+  };
+  const part = (head, status) => {
+    const rows = shown.filter((p) => p.status === status);
+    return rows.length ? [txt(t(L, head), { size: 'xs', color: GREY, margin: 'lg' }), box('vertical', rows.map(row), { spacing: 'sm', margin: 'sm' })] : [];
+  };
+  return flex(t(L, 'myPlans'), { type: 'bubble', size: 'mega', body: box('vertical', [
+    txt(t(L, 'myPlans'), { size: 'xl', weight: 'bold' }),
+    ...part('polling', 'polling'), ...part('lockedIn', 'set'),
+    ...(more > 0 ? [txt(t(L, 'morePlans', more), { size: 'xs', color: GREY, margin: 'md' })] : []),
+    button(t(L, 'openApp'), liffUrl, MANGO, { margin: 'xl' }),
+  ], { paddingAll: '18px', backgroundColor: '#FFFFFF' }) });
 }

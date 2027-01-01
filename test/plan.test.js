@@ -147,6 +147,53 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     assert.equal((await api('POST', `/events/${asked}/cancel`, null, B)).nudge, undefined);
   });
 
+  test(`${name}: in a one-to-one chat the bot lists your own plans, pending ones too`, async () => {
+    const { store, api } = await setup();
+    const asked = [];
+    const ask = (text, userId, member = true) => replyTo({ type: 'message', source: { type: 'user', userId }, message: { type: 'text', text } },
+      { store, liffUrl, now, isMember: async (g, u) => { asked.push([g, u]); return member; } });
+    const poll = (await api('POST', '/events', { ...plan, title: 'Pollnight' }, A)).event.id;
+    const setDay = (await api('POST', '/events', { ...plan, title: 'Setday', dates: ['2027-01-10'] }, A)).event.id;
+    await api('POST', '/events', { ...plan, title: 'Secret', g: undefined }, A);
+    const off = (await api('POST', '/events', { ...plan, title: 'Calledoff' }, A)).event.id;
+    await api('POST', `/events/${off}/cancel`, null, A);
+
+    let r = JSON.stringify(await ask('my plans', 'A'));
+    for (const s of ['Pollnight', 'Setday', 'Secret', 'Finding a day', 'Locked in', '1 person has answered', 'Crew']) assert.ok(r.includes(s), s);
+    assert.ok(!r.includes('Calledoff'));
+    assert.deepEqual(asked, [], 'no need to ask LINE about plans they already joined');
+
+    assert.equal((await ask('my plans', 'B'))[0].type, 'text', 'a stranger sees nothing');
+    await api('PUT', `/events/${setDay}/rsvp`, { status: 'maybe' }, B);
+    r = JSON.stringify(await ask('ดูนัด', 'B'));
+    for (const s of ['Pollnight', 'บอกวันว่างหน่อยน้า', 'อาจจะ']) assert.ok(r.includes(s), s);
+    assert.ok(!r.includes('Secret'), 'a plan outside the group stays private');
+    assert.deepEqual(asked, [['C1', 'B']]);
+    assert.ok(!JSON.stringify(await ask('my plans', 'B', false)).includes('Pollnight'), 'not after leaving the group');
+
+    await api('PUT', `/events/${poll}/votes`, { votes: { '2027-01-08': 'yes' } }, B);
+    assert.match(JSON.stringify(await ask('pending?', 'B')), /2 people have answered/);
+    await api('POST', `/events/${poll}/pick`, { date: '2027-01-08' }, A);
+    assert.match(JSON.stringify(await ask('what are my plans this week?', 'B')), /Answer now/);
+    await api('PUT', `/events/${poll}/rsvp`, { status: 'no' }, B);
+    assert.ok(!JSON.stringify(await ask('my plans', 'B')).includes('Pollnight'), 'declined plans drop off');
+
+    for (const s of ['My plans?', 'events', '#wangmai my plans', 'เช็คนัด', 'นัดของฉัน', 'มีนัดอะไรบ้าง']) assert.match(JSON.stringify(await ask(s, 'A')), /Setday/, s);
+    for (const s of ['plan', 'นัด', 'ว่างไหม?', 'make plans', 'hello', '/plan events night']) assert.match(JSON.stringify(await ask(s, 'A')), /new=1/, s);
+    assert.match(JSON.stringify(await ask('hello', 'A')), /"type":"message","label":"Your plans","text":"my plans"/);
+
+    // In the group, the same words show only that group's plans, never someone's private ones.
+    const inGroup = (text) => replyTo({ type: 'message', source: { groupId: 'C1', userId: 'A' }, message: { type: 'text', text } }, { store, liffUrl, now });
+    r = JSON.stringify(await inGroup('my plans'));
+    assert.ok(r.includes('Setday') && !r.includes('Secret'));
+    for (const s of ['pending', 'what are your plans tonight', 'มีนัดอะไรบ้าง']) assert.equal(await inGroup(s), null, s);
+
+    for (let i = 0; i < 12; i++) await api('POST', '/events', { ...plan, title: `Extra ${i}` }, A);
+    const full = (await ask('my plans', 'A'))[0];
+    assert.match(JSON.stringify(full), /\+\d+ more/);
+    assert.ok(JSON.stringify(full.contents).length < 30000, 'LINE refuses bubbles over 30 KB');
+  });
+
   test(`${name}: bot speaks only when asked`, async () => {
     const { store, api } = await setup();
     const say = (text, extra = {}) => replyTo({ type: 'message', source: { groupId: 'C1', userId: 'A' }, message: { type: 'text', text, ...extra } }, { store, liffUrl, now });
