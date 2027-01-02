@@ -22,3 +22,5 @@ CREATE TABLE IF NOT EXISTS rsvps (
 CREATE INDEX IF NOT EXISTS rsvps_user ON rsvps (user_id);
 CREATE TABLE IF NOT EXISTS place_votes (
   event_id TEXT NOT NULL, name TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (event_id, name, user_id));
+-- The LINE group made for one plan. Kept apart from events, and only ever sent to people who are in.
+CREATE TABLE IF NOT EXISTS event_chats (event_id TEXT PRIMARY KEY, link TEXT NOT NULL);

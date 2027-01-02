@@ -57,6 +57,16 @@ export function d1Store(db) {
       : 'DELETE FROM place_votes WHERE event_id = ? AND name = ? AND user_id = ?', id, name, userId),
     clearRsvps: (id, keepUser) => run('DELETE FROM rsvps WHERE event_id = ? AND user_id <> ?', id, keepUser),
 
+    // The table came after launch, so the first link saved creates it. Until then, no plan has one.
+    chatLink: (id) => first('SELECT link FROM event_chats WHERE event_id = ?', id).then((r) => r?.link ?? '', (e) => {
+      if (/no such table/.test(e.message)) return '';
+      throw e;
+    }),
+    async setChatLink(id, link) {
+      await run('CREATE TABLE IF NOT EXISTS event_chats (event_id TEXT PRIMARY KEY, link TEXT NOT NULL)');
+      await run('INSERT INTO event_chats (event_id, link) VALUES (?, ?) ON CONFLICT (event_id) DO UPDATE SET link = excluded.link', id, link);
+    },
+
     async listIds({ userId = '', groupToken = '', from, before = '' }) { // with before: the latest past plans, newest first
       return (await all(`SELECT id FROM events WHERE status <> 'cancelled' AND last_date >= ?1 AND (?4 = '' OR last_date < ?4) AND (
           (?2 <> '' AND group_token = ?2)

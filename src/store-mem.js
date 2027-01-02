@@ -38,6 +38,8 @@ export function memStore() {
       if (!on) r.places = r.places.filter((p) => p.uid !== uid || p.name !== name);
     },
     async clearRsvps(id, keep) { const m = events.get(id).rsvps; for (const k of [...m.keys()]) if (k !== keep) m.delete(k); },
+    async chatLink(id) { return events.get(id).chat ?? ''; },
+    async setChatLink(id, link) { events.get(id).chat = link; },
     async listIds({ userId = '', groupToken = '', from, before = '' }) {
       return [...events.values()].filter(({ event: e, votes, rsvps }) => e.status !== 'cancelled' && e.last_date >= from && (!before || e.last_date < before) && (
         (groupToken && e.group_token === groupToken)

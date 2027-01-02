@@ -37,7 +37,8 @@ async function start() {
       return (await liff.shareTargetPicker([card], { isMultiple: true })) ? 'shared' : 'closed';
     },
     close: () => (liff.isInClient() ? liff.closeWindow() : location.assign('/')),
-    openLink: (url) => liff.openWindow({ url, external: true }),
+    // LINE opens its own links itself; maps and calendars go to the phone's browser.
+    openLink: (url) => liff.openWindow({ url, external: !url.startsWith('https://line.me/') }),
   };
   mount(app, {
     api, chat, params: new URLSearchParams(location.search), lang: (navigator.language || 'en').startsWith('th') ? 'th' : 'en',

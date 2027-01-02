@@ -84,6 +84,17 @@ export function nudgeCard(v, liffUrl) {
   ]);
 }
 
+/** Tells the chat that the plan has its own group. It opens the plan, which shows the group's link only to people who are in. */
+export function groupCard(v, liffUrl) {
+  const L = v.lang;
+  return smallCard(`${v.title}: ${t(L, 'groupReady')}`, [
+    txt([v.title, fmtDate(v.date, L)].join(' · '), { color: LEAF, weight: 'bold', wrap: true }),
+    txt(t(L, 'groupReady'), { size: 'lg', weight: 'bold', wrap: true, margin: 'xs' }),
+    txt(t(L, 'groupWho'), { wrap: true, margin: 'sm', color: GREY }),
+    button(t(L, 'joinGroup'), eventUrl(liffUrl, v), MANGO, { margin: 'xl' }),
+  ]);
+}
+
 /** One hello for everyone, in both languages, because the bot can't know which one a new group speaks. */
 export const welcomeCard = (liffUrl, groupToken) => smallCard(`${t('en', 'welcomeTitle')} ${t('th', 'welcomeTitle')}`, [
   txt(`${t('en', 'welcomeTitle')} ${t('th', 'welcomeTitle')}`, { size: 'lg', weight: 'bold', wrap: true }),

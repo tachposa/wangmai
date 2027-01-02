@@ -13,6 +13,7 @@ import { STRINGS } from '../public/i18n.js';
 function fakeD1() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  db.exec('DROP TABLE event_chats'); // the live database is older than this table, so the store has to make it
   const wrap = (sql, a = []) => {
     const args = /\?\d/.test(sql) ? [Object.fromEntries(a.map((v, i) => [String(i + 1), v]))] : a;
     return { bind: (...b) => wrap(sql, b), all: async () => ({ results: db.prepare(sql).all(...args) }), first: async () => db.prepare(sql).get(...args) ?? null, run: async () => db.prepare(sql).run(...args) };
@@ -137,6 +138,42 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     assert.deepEqual([r.event.place, r.event.places.map((p) => p.name)], ['Ari', ['Ekkamai']]);
     await api('POST', `/events/${id}/cancel`, null, A);
     await assert.rejects(put('Late', true, B), code('cancelled'));
+  });
+
+  test(`${name}: a locked plan can have a LINE group, for the people who are in`, async () => {
+    const { store, api } = await setup();
+    const [D, E] = ['D', 'E'].map((id) => ({ id, name: `${id}-name`, picture: null }));
+    for (const u of [D, E]) await store.saveUser(u);
+    const { event: { id } } = await api('POST', '/events', { ...plan, place: '' }, A);
+    const vote = (u, v) => api('PUT', `/events/${id}/votes`, { votes: { '2027-01-08': v, '2027-01-09': 'yes' } }, u);
+    await vote(B, 'yes'); await vote(C, 'maybe'); await vote(D, 'no');
+    const put = (link, u = A) => api('PUT', `/events/${id}/chat`, { link }, u);
+    const url = 'https://line.me/ti/g/AbC-12_xyz';
+    await assert.rejects(put(url), code('not_set'));
+    const crew = async (u = A) => (await api('GET', `/events/${id}`, null, u)).event.crew.map((p) => p.id).sort().join('');
+    assert.equal(await crew(), '');
+    await api('POST', `/events/${id}/pick`, { date: '2027-01-08' }, A); // no place needed
+    assert.equal(await crew(), 'BC');
+
+    await assert.rejects(put(url, B), code('host_only'));
+    for (const bad of ['https://evil.example/line.me', 'https://line.me/R/ti/p/@652dxmdc', 'https://evilline.me/ti/g/AbC-12_xyz', 'javascript:alert(1)', undefined, 5]) await assert.rejects(put(bad), code('bad_link'), String(bad));
+    const r = await put(`Join my group! ${url}?x=1`);
+    assert.equal(r.event.chat, url);
+    assert.ok(!JSON.stringify([r.card, r.group, r.nudge]).includes('/ti/g/'), 'cards never carry the link');
+    const sees = async (u) => (await api('GET', `/events/${id}`, null, u)).event.chat;
+    assert.deepEqual([await sees(A), await sees(B), await sees(C), await sees(D), await sees(E)], [url, url, url, '', '']);
+    assert.ok(!('group' in (await api('GET', `/events/${id}`, null, B))));
+
+    // A later answer wins over the vote.
+    await api('PUT', `/events/${id}/rsvp`, { status: 'no' }, B);
+    await api('PUT', `/events/${id}/rsvp`, { status: 'maybe' }, D);
+    assert.equal(await crew(), 'CD');
+    assert.deepEqual([await sees(B), await sees(D)], ['', url]);
+    assert.equal((await put('https://line.me/R/ti/g/Other12345')).event.chat, 'https://line.me/R/ti/g/Other12345');
+    assert.equal((await put('')).event.chat, '');
+    await put(url);
+    await api('POST', `/events/${id}/cancel`, {}, A);
+    assert.deepEqual([await sees(A), await sees(C)], ['', '']);
   });
 
   test(`${name}: past plans can be planned again and the host can nudge`, async () => {

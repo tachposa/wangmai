@@ -1,6 +1,6 @@
 // All planning rules live here. No Cloudflare or LINE calls, so the preview runs the same code.
 import { today, addDays, isDate, isTime, calRange } from './time.js';
-import { nudgeCard, pollCard, inviteCard, cancelledMessage } from './cards.js';
+import { nudgeCard, groupCard, pollCard, inviteCard, cancelledMessage } from './cards.js';
 import { COVERS } from '../public/covers.js';
 
 export class ApiError extends Error {
@@ -31,6 +31,11 @@ export function buildView({ event: e, dates, votes, rsvps, places: placeVotes },
   for (const p of places) p.best = p.by.length === most && places.some((o) => o.by.length < most);
   const answered = new Set(rsvps.map((r) => r.id));
   const waiting = [...new Map(votes.filter((v) => !answered.has(v.id)).map((v) => [v.id, person(v)])).values()];
+  // Everyone who is in, besides the host: going or maybe, or free or maybe on the chosen day and yet to answer.
+  const crew = e.status !== 'set' ? [] : [...new Map([
+    ...rsvps.filter((r) => r.status !== 'no'),
+    ...votes.filter((v) => v.date === e.date && v.value !== 'no' && !answered.has(v.id)),
+  ].filter((p) => p.id !== e.host_id).map((p) => [p.id, person(p)])).values()];
   return {
     id: e.id, title: e.title, cover: e.cover, place: e.place, note: e.note, time: e.time, lang: e.lang,
     status: e.status, date: e.date, origin: e.origin,
@@ -41,7 +46,7 @@ export function buildView({ event: e, dates, votes, rsvps, places: placeVotes },
     myVotes: Object.fromEntries(votes.filter((v) => v.id === meId).map((v) => [v.date, v.value])),
     guests: rsvps.map((r) => ({ ...person(r), status: r.status, note: r.note })),
     waiting: e.status === 'set' ? waiting : [],
-    places,
+    places, crew,
   };
 }
 
@@ -52,7 +57,10 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
   const load = async (id) => (await store.loadEvent(id)) ?? fail(404, 'not_found');
   const result = async (id, user) => {
     const view = buildView(await load(id), user.id);
-    return { event: view, card: cardFor(view, liffUrl), me: user.id, ...(view.isHost && view.status !== 'cancelled' ? { nudge: nudgeCard(view, liffUrl) } : {}) };
+    // Anyone holding a group's link can join it, so only the host and people who are in get to see it.
+    const inside = view.status === 'set' && (view.isHost || view.crew.some((p) => p.id === user.id));
+    const chat = inside ? await store.chatLink(id) : '';
+    return { event: { ...view, chat }, card: cardFor(view, liffUrl), me: user.id, ...(view.isHost && chat ? { group: groupCard(view, liffUrl) } : {}), ...(view.isHost && view.status !== 'cancelled' ? { nudge: nudgeCard(view, liffUrl) } : {}) };
   };
   const asHost = async (id, user) => {
     const r = await load(id);
@@ -150,6 +158,16 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
         if (body.date < t0) fail(400, 'past_date');
         await store.updateEvent(id, { status: 'set', date: body.date, last_date: body.date });
         await store.setRsvp(id, user.id, 'going', '');
+        return result(id, user);
+      }
+
+      if (method === 'PUT' && action === 'chat') {
+        const r = await asHost(id, user);
+        if (r.event.status !== 'set') fail(409, 'not_set');
+        // People often paste LINE's whole invite message, so find the link inside it.
+        const link = text(body.link, 600).match(/\bline\.me\/(?:R\/)?ti\/g\/[\w-]{6,80}/);
+        if (!link && body.link !== '') fail(400, 'bad_link');
+        await store.setChatLink(id, link ? `https://${link[0]}` : '');
         return result(id, user);
       }
 

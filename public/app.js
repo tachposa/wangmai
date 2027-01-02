@@ -10,6 +10,7 @@ const ICON = {
   share: I('<path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"/>'), bell: I('<path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5zM10.3 20h3.4"/>'), more: I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>', 3.6),
   pin: I('<path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>'),
   clock: I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>'), note: I('<path d="M5 6h14M5 12h14M5 18h8"/>'), cal: I('<rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/>'),
+  chat: I('<path d="M4 6.5h16v10.5h-8L7.5 20.5V17H4z"/>'),
   plus: I('<path d="M12 5v14M5 12h14"/>', 3),
 };
 const FACE = ['#FFD9CF', '#CFEBDD', '#D5DDFB', '#FFE7A6', '#F9D0DE', '#CDEAF6'];
@@ -155,6 +156,8 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
   const isPast = (v) => (v.date ?? v.options.at(-1).date) < today;
   const again = () => `<button class="cta" data-act="again">${t('again')}</button>`;
   const nudge = (v) => (v.isHost && !isPast(v) ? `<button class="wide" data-act="nudge">${ICON.bell}${t('nudge')}</button>` : '');
+  // The link is only in the answer for people who are in, so showing it needs no check here.
+  const group = (v) => `${v.chat ? `<a class="wide go" data-link href="${esc(v.chat)}" target="_blank" rel="noopener">${ICON.chat}${t('joinGroup')}</a>` : ''}${v.isHost && (v.chat || v.crew.length) ? (v.chat ? `<button class="link" data-act="group">${t('groupEdit')}</button>` : `<button class="wide" data-act="group">${ICON.chat}${t('makeGroup')}</button>`) : ''}`;
   const by = (v) => `<p class="by">${face(v.host)}${esc(t('hostedBy', v.host.name))}</p>`;
 
   // Anyone can suggest a place, even after one is set; the host decides. Rows use their position as id, because names can hold any character.
@@ -190,7 +193,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
         ${off ? '' : `<h2>${t('areYouIn')}</h2><div class="rsvp">${rb('going', 'yes', t('going'))}${rb('maybe', 'maybe', t('maybe'))}${rb('no', 'no', t('cant'))}</div>
         ${me ? (noteOpen ? `<form class="say" data-form="note"><input id="wm-say" maxlength="80" aria-label="${t('addNote')}" placeholder="${t('noteEx')}" value="${esc(me.note)}"><button>${t('save')}</button></form>`
           : `<button class="link" data-act="say">${esc(me.note) || t('addNote')}</button>`) : ''}
-        ${me && me.status !== 'no' ? `<button class="wide" data-act="cal">${ICON.cal}${t('addCal')}</button>` : ''}${where(v)}`}
+        ${me && me.status !== 'no' ? `<button class="wide" data-act="cal">${ICON.cal}${t('addCal')}</button>` : ''}${group(v)}${where(v)}`}
         <div class="guests">${list('going', t('going'))}${list('maybe', t('maybe'))}${list('no', t('cant'))}
         ${v.waiting.length && !off ? `<h3>${t('waiting')} <i>${v.waiting.length}</i></h3><div class="wait">${faces(v.waiting, 8)}</div>` : ''}</div>${off ? '' : nudge(v)}`;
       if (off) foot = again();
@@ -251,6 +254,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     if (e.code === 'many_places') return toast(t('manyPlaces'));
     if (['poll_closed', 'cancelled', 'not_set'].includes(e.code) && view) { await openEvent(view.id); toast(t('closed')); return; }
     if (e.code === 'many_dates') { await openEvent(view.id); return toast(t('tooMany')); }
+    if (e.code === 'bad_link') return toast(t('badLink'));
     if (e.code === 'past_date') return toast(t('pastDay'));
     if (e.code === 'not_found') { page(`<div class="empty"><h2>${t('notFound')}</h2></div>`, `<button class="cta" data-act="home">${t('myPlans')}</button>`); return; }
     console.error(e);
@@ -335,6 +339,25 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
       drawEvent();
       if (view.status === 'set') await postCard(); else toast(t('saved'));
     },
+    async group() {
+      await openEvent(view.id); // people may have answered since this page was opened
+      if (view.status !== 'set') return;
+      sheet(`<h2>${t('makeGroup')}</h2>${view.crew.length ? `<h3>${t('groupFor')} <i>${view.crew.length}</i></h3><p class="names">${view.crew.map((p) => esc(p.name)).join(', ')}</p>` : ''}
+        <ol class="steps">${t('groupSteps').map((s) => `<li>${s}</li>`).join('')}</ol>
+        <form class="say" data-form="group"><input id="wm-group" maxlength="600" aria-label="${t('groupLink')}" placeholder="https://line.me/ti/g/..." value="${esc(view.chat)}" autocomplete="off" autocapitalize="off"><button>${t('save')}</button></form>
+        <a class="wide" data-link href="https://line.me/R/nv/chat" target="_blank" rel="noopener">${t('openChats')}</a>
+        ${view.chat ? `<button class="link" data-act="groupOff">${t('groupOff')}</button>` : ''}<button class="link" data-act="shut">${t('close')}</button>`);
+    },
+    async saveGroup() {
+      const link = $('#wm-group').value.trim();
+      if (!link) return $('#wm-group').focus();
+      const r = await api('PUT', `/events/${view.id}/chat`, { link });
+      take(r);
+      closeSheet();
+      drawEvent();
+      await postCard(false, r.group);
+    },
+    async groupOff() { take(await api('PUT', `/events/${view.id}/chat`, { link: '' })); closeSheet(); drawEvent(); toast(t('saved')); },
     say: () => { noteOpen = true; drawEvent(); $('#wm-say').focus(); },
     share: () => postCard(),
     more: () => sheet(`<button class="wide" data-act="edit">${t('edit')}</button><button class="wide bad" data-act="askCancel">${t('cancelPlan')}</button><button class="link" data-act="shut">${t('close')}</button>`),
@@ -375,7 +398,7 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     if (b && !b.disabled) run(b.dataset.act, b);
   };
   const onInput = (e) => { const f = e.target.dataset.field; if (f && draft) draft[f] = e.target.value; };
-  const onSubmit = (e) => { e.preventDefault(); if (e.target.dataset.form === 'place') return run('addSpot'); const v = $('#wm-say').value; noteOpen = false; rsvp(view.guests.find((g) => g.isMe).status, v).catch(problem); };
+  const onSubmit = (e) => { e.preventDefault(); if (e.target.dataset.form === 'place') return run('addSpot'); if (e.target.dataset.form === 'group') return run('saveGroup'); const v = $('#wm-say').value; noteOpen = false; rsvp(view.guests.find((g) => g.isMe).status, v).catch(problem); };
   const onKey = (e) => { if (e.key === 'Escape') closeSheet(); };
   for (const [n, h] of [['click', onClick], ['input', onInput], ['submit', onSubmit], ['keydown', onKey]]) root.addEventListener(n, h);
 
