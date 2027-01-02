@@ -19,5 +19,7 @@ Find a day and plan events with friends inside LINE. Runs on Cloudflare Workers 
     npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN
     npm run deploy                      # after setting LIFF_ID in wrangler.toml
 
+Pushes to `main` go live by themselves through Cloudflare Workers Builds. Run `npm test` before pushing. Changes to `schema.sql` still need `npm run db:remote`.
+
 In LINE: webhook URL is `https://<your worker>/webhook`, the LIFF app endpoint is `https://<your worker>/`.
 Times are Bangkok time. Reminders go out at 10:00 the day before and use one message per group member from LINE's monthly quota.
