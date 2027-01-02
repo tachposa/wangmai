@@ -121,8 +121,8 @@ export function createApi({ store, liffUrl, origin, now = Date.now }) {
       if (method === 'PUT' && action === 'place') {
         const r = await load(id);
         if (r.event.status === 'cancelled') fail(409, 'cancelled');
-        if (r.event.place) fail(409, 'place_set');
         const typed = text(body.name, 120).replace(/\s+/g, ' ') || fail(400, 'need_place');
+        if (typed.toLowerCase() === r.event.place.toLowerCase()) return result(id, user); // already the place
         const names = [...new Set(r.places.map((p) => p.place))];
         const name = names.find((n) => n.toLowerCase() === typed.toLowerCase());
         if (!name && body.on && names.length >= MAX_PLACES) fail(400, 'many_places');

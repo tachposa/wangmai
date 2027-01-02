@@ -104,7 +104,7 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     assert.equal((await api('GET', '/events?g=wrong', null, C)).events.length, 0);
   });
 
-  test(`${name}: friends vote on a place until the host picks one`, async () => {
+  test(`${name}: anyone can suggest a place, even after the host picks one`, async () => {
     const { api } = await setup();
     let r = await api('POST', '/events', { ...plan, place: '' }, A);
     const id = r.event.id, put = (name, on, u) => api('PUT', `/events/${id}/place`, { name, on }, u);
@@ -123,7 +123,20 @@ for (const [name, make] of [['memory', memStore], ['D1', () => d1Store(fakeD1())
     assert.match(JSON.stringify(r.card), /Leading place: Ari/);
     r = await api('PATCH', `/events/${id}`, { place: 'Siam' }, A);
     assert.equal(r.event.place, 'Siam');
-    await assert.rejects(put('Ari', true, B), code('place_set'));
+    r = await put('siam', true, B);
+    assert.ok(!r.event.places.some((p) => p.name === 'siam'), 'the chosen place is not suggested again');
+    await put('p0', false, A);
+    r = await put('Thonglor', true, B);
+    assert.ok(r.event.places.some((p) => p.name === 'Thonglor' && p.mine));
+    assert.equal(r.event.place, 'Siam', 'a suggestion does not change the place');
+    r = await api('PATCH', `/events/${id}`, { place: 'Thonglor' }, A);
+    assert.equal(r.event.place, 'Thonglor');
+    // The host typed a place when making the plan: friends can still offer others.
+    const typed = await api('POST', '/events', plan, A);
+    r = await api('PUT', `/events/${typed.event.id}/place`, { name: 'Ekkamai', on: true }, C);
+    assert.deepEqual([r.event.place, r.event.places.map((p) => p.name)], ['Ari', ['Ekkamai']]);
+    await api('POST', `/events/${id}/cancel`, null, A);
+    await assert.rejects(put('Late', true, B), code('cancelled'));
   });
 
   test(`${name}: past plans can be planned again and the host can nudge`, async () => {

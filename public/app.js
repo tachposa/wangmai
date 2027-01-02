@@ -157,9 +157,9 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
   const nudge = (v) => (v.isHost && !isPast(v) ? `<button class="wide" data-act="nudge">${ICON.bell}${t('nudge')}</button>` : '');
   const by = (v) => `<p class="by">${face(v.host)}${esc(t('hostedBy', v.host.name))}</p>`;
 
-  // Shown until the host settles on a place. Rows use their position as id, because names can hold any character.
-  const where = (v) => (v.place || v.status === 'cancelled' ? '' : `<section class="where"><h2>${t('whereTo')}</h2>
-    ${v.places.length ? `<ul>${v.places.map((p, i) => `<li class="${p.best ? 'best' : ''}"><button class="spot" data-act="spot" data-id="${i}" aria-pressed="${p.mine}"><span class="tick">${ICON.yes}</span><span class="grow"><b>${esc(p.name)}</b><small>${t('nVotes', p.by.length)}</small></span>${faces(p.by, 3)}</button>${v.isHost ? `<button class="use" data-act="usePlace" data-id="${i}" aria-label="${esc(`${t('usePlace')}: ${p.name}`)}">${t('usePlace')}</button>` : ''}</li>`).join('')}</ul>` : ''}
+  // Anyone can suggest a place, even after one is set; the host decides. Rows use their position as id, because names can hold any character.
+  const where = (v) => (v.status === 'cancelled' ? '' : `<section class="where"><h2>${t(v.place ? 'whereElse' : 'whereTo')}</h2>
+    ${v.places.some((p) => p.name !== v.place) ? `<ul>${v.places.map((p, i) => p.name === v.place ? '' : `<li class="${p.best ? 'best' : ''}"><button class="spot" data-act="spot" data-id="${i}" aria-pressed="${p.mine}"><span class="tick">${ICON.yes}</span><span class="grow"><b>${esc(p.name)}</b><small>${t('nVotes', p.by.length)}</small></span>${faces(p.by, 3)}</button>${v.isHost ? `<button class="use" data-act="usePlace" data-id="${i}" aria-label="${esc(`${t('usePlace')}: ${p.name}`)}">${t('usePlace')}</button>` : ''}</li>`).join('')}</ul>` : ''}
     ${v.places.length < 8 ? `<form class="say" data-form="place"><input id="wm-spot" maxlength="120" aria-label="${t('placeEx')}" placeholder="${t('placeEx')}" autocomplete="off"><button>${t('add')}</button></form>` : ''}</section>`);
 
   function pollRow(o) {
@@ -248,7 +248,6 @@ export function mount(root, { api, chat, params, lang = 'en', today, origin }) {
     drawEvent();
   }
   async function problem(e) {
-    if (e.code === 'place_set' && view) { await openEvent(view.id); return toast(t('placeSet')); }
     if (e.code === 'many_places') return toast(t('manyPlaces'));
     if (['poll_closed', 'cancelled', 'not_set'].includes(e.code) && view) { await openEvent(view.id); toast(t('closed')); return; }
     if (e.code === 'many_dates') { await openEvent(view.id); return toast(t('tooMany')); }
